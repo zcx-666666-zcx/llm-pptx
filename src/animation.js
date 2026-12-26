@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { v2PlanSchema, compileV2Timeline, isEntrance } from './animation-v2.js';
 import { requestModel } from './llm.js';
 import path from 'node:path';
 import { z } from 'zod';
@@ -98,7 +99,7 @@ async function openPresentation(buffer) {
       o.reason = '复制对象的标识重复，按实际位置保守识别';
       if (!o.text && !['pic', 'grpSp'].includes(o.type)) o.eligible = false;
     }
-    slides.push({ number: i + 1, file, doc, shapes, objects: nativeObjects, layout: descendants(root, NS.p, 'cSld')[0]?.getAttribute('name')?.replace('llmpptx:layout:', '') || 'unknown', hidden: root.getAttribute('show') === '0', hasAnimation: carriers(root, 'timing').length > 0, hasTransition: carriers(root, 'transition').length > 0 });
+    slides.push({ number: i + 1, file, doc, shapes, objects: nativeObjects, layout: descendants(root, NS.p, 'cSld')[0]?.getAttribute('name')?.replace('llmpptx:layout:', '') || 'unknown', hidden: ['0', 'false'].includes(root.getAttribute('show')), hasAnimation: carriers(root, 'timing').length > 0, hasTransition: carriers(root, 'transition').length > 0 });
   }
   if (Object.keys(zip.files).some(p => p.startsWith('_xmlsignatures/'))) throw new Error('文件含数字签名，请另存为未签名 PPTX 后处理');
   const size = descendants(pres, NS.p, 'sldSz')[0];
@@ -188,12 +189,12 @@ function nativeShapeInfo(shape) {
   const t = descendants(shape, NS.a, 'xfrm')[0] || descendants(shape, NS.p, 'xfrm')[0], off = t && descendants(t, NS.a, 'off')[0], ext = t && descendants(t, NS.a, 'ext')[0];
   const bounds = off && ext ? { x: Number(off.getAttribute('x')), y: Number(off.getAttribute('y')), w: Number(ext.getAttribute('cx')), h: Number(ext.getAttribute('cy')) } : null;
   const validBounds = bounds && Object.values(bounds).every(Number.isFinite) && bounds.w > 0 && bounds.h > 0;
-  const complex = shape.localName === 'graphicFrame' || descendants(shape, NS.p, 'oleObj').length || descendants(shape, NS.a, 'videoFile').length || descendants(shape, NS.a, 'audioFile').length;
-  const eligible = !hidden && !decoration && !complex && !!validBounds && (Boolean(text) || ['pic', 'grpSp'].includes(shape.localName) || !!meta.stableId);
+  const complex = ['table', 'chart'].includes(meta.role) || shape.localName === 'graphicFrame' || descendants(shape, NS.p, 'graphicFrame').length || descendants(shape, NS.p, 'oleObj').length || descendants(shape, NS.a, 'videoFile').length || descendants(shape, NS.a, 'audioFile').length;
+  const eligible = !hidden && !decoration && !complex && !!validBounds && (Boolean(text) || ['pic', 'grpSp'].includes(shape.localName) || (!!meta.stableId && ['node', 'connector', 'marker', 'panel'].includes(meta.role)));
   return { id, name, text, type: shape.localName, bounds, role: meta.role || (ph === 'title' || ph === 'ctrTitle' ? 'title' : 'unknown'), group: meta.group || null, stableId: meta.stableId || null, eligible, reason: hidden ? '隐藏对象' : decoration ? '静态装饰' : complex ? '复杂对象保留静态' : !validBounds ? '继承或未知位置保留静态' : !eligible ? '未识别用途的图形保留静态' : null };
 }
 function inferLayout(slide) {
-  if (['cover', 'chapter', 'cards', 'comparison', 'process', 'summary', 'content', 'metrics', 'statement'].includes(slide.layout)) return slide.layout;
+  if (['cover', 'chapter', 'cards', 'comparison', 'process', 'summary', 'content', 'metrics', 'statement', 'architecture', 'orbital', 'timeline', 'matrix', 'evidence', 'equation', 'editorial', 'photo-hero', 'photo-story', 'photo-triptych', 'layered-network', 'link-budget'].includes(slide.layout)) return slide.layout;
   const title = slide.objects.find(o => o.role === 'title')?.text || slide.shapes[0]?.text || '';
   return /流程|步骤|实施阶段|时间线/.test(title) ? 'process' : /对比|比较|优劣|方案选择/.test(title) ? 'comparison' : 'content';
 }
@@ -201,9 +202,73 @@ function orderedObjects(objects) {
   return [...objects].sort((a, b) => Math.abs(a.bounds.y - b.bounds.y) > 180000 ? a.bounds.y - b.bounds.y : a.bounds.x - b.bounds.x);
 }
 function isSteppedPage(slide, layout) {
+  if (['photo-story', 'photo-triptych'].includes(layout)) return true;
+  if (layout === 'photo-hero') return false;
+  if (layout === 'link-budget') return slide.objects.some(o => o.eligible && o.type === 'sp' && o.text && o.group === 'result');
+  if (layout === 'equation') return slide.objects.some(o => o.eligible && o.role === 'value' && o.group === 'equation');
+  if (['architecture', 'orbital', 'timeline', 'layered-network'].includes(layout)) return true;
+  if (['matrix', 'evidence', 'equation', 'editorial'].includes(layout)) return false;
   return ['process', 'comparison'].includes(layout) || /重点|关键|风险/.test(slide.shapes.find(o => o.text)?.text || '');
 }
+function editorialSteps(slide, layout) {
+  const eligible = orderedObjects(slide.objects.filter(o => o.eligible));
+  const groups = new Map();
+  const result = layout === 'equation' ? eligible.filter(o => o.role === 'value' && o.group === 'equation')
+    : layout === 'link-budget' ? eligible.filter(o => o.group === 'result' && o.type === 'sp' && o.text) : [];
+  const heading = eligible.filter(o => !result.includes(o) && (o.group === 'heading' || o.role === 'title'));
+  const ungrouped = [];
+  for (const object of eligible) {
+    if (heading.includes(object) || result.includes(object)) continue;
+    // Metadata is meaningful only for objects still present in the uploaded tree.
+    // Unidentified additions remain automatic, never one click per text box.
+    if (!/^item-\d+$/.test(object.group || '')) { if (object.role !== 'connector') ungrouped.push(object); continue; }
+    if (!groups.has(object.group)) groups.set(object.group, []);
+    groups.get(object.group).push(object);
+  }
+  const ordered = [...groups].sort(([a], [b]) => Number(a.slice(5)) - Number(b.slice(5)))
+    .filter(([, objects]) => objects.some(o => o.role !== 'connector'));
+  const steps = [];
+  const add = (key, objects, trigger, effect) => {
+    if (!objects.length) return;
+    steps.push({ id: `s${slide.number}-${key}`, label: (objects.find(o => o.role === 'heading' && o.text)?.text || objects.find(o => o.text)?.text || objects[0].name).slice(0, 110),
+      targets: objects.map(o => o.id), trigger, effect, duration: 400 });
+  };
+  add('heading', heading, 'auto', 'fade');
+  // Connectors belong to the successor's item group and share its start time.
+  for (const [key, objects] of ordered) add(key, objects, !['equation', 'link-budget'].includes(layout) && isSteppedPage(slide, layout) ? 'click' : 'auto', ['architecture', 'orbital', 'timeline', 'layered-network'].includes(layout) ? 'wipe' : 'rise');
+  add('unidentified', ungrouped, 'auto', 'fade');
+  add(layout === 'link-budget' ? 'result' : 'equation-result', result, 'click', 'fade');
+  return steps;
+}
+function photoSteps(slide, layout) {
+  const eligible = orderedObjects(slide.objects.filter(o => o.eligible));
+  const steps = [], used = new Set();
+  const add = (key, objects, trigger = 'auto') => {
+    const targets = objects.filter(o => !used.has(o.id));
+    if (!targets.length) return;
+    targets.forEach(o => used.add(o.id));
+    steps.push({ id: `s${slide.number}-${key}`, label: (targets.find(o => o.text)?.text || targets[0].name).slice(0, 110),
+      targets: targets.map(o => o.id), trigger, effect: 'fade', duration: 400 });
+  };
+  const takeaway = eligible.filter(o => o.group === 'takeaway' || o.role === 'takeaway');
+  const content = eligible.filter(o => !takeaway.includes(o));
+  const title = content.filter(o => o.role === 'title' || o.group === 'heading');
+  const scene = content.filter(o => o.type === 'pic' || o.group === 'scene');
+  add('heading', layout === 'photo-hero' ? [...title, ...scene] : title);
+  // Story's establishing image accompanies the first explanation. Other photo
+  // layouts trust the uploaded item groups rather than XML order or positions.
+  if (layout === 'photo-story') add('item-1', content.filter(o => o.group === 'item-1' || scene.includes(o)));
+  add('intro', content.filter(o => o.group === 'heading'));
+  const groups = [...new Set(content.map(o => o.group).filter(g => /^item-\d+$/.test(g || '')))]
+    .sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)));
+  for (const group of groups) add(group, content.filter(o => o.group === group), layout === 'photo-hero' ? 'auto' : 'click');
+  add('unidentified', content.filter(o => !/^item-\d+$/.test(o.group || '') && o.role !== 'connector'));
+  add('takeaway', takeaway);
+  return steps;
+}
 function defaultSteps(slide, layout) {
+  if (['photo-hero', 'photo-story', 'photo-triptych'].includes(layout)) return photoSteps(slide, layout);
+  if (['architecture', 'orbital', 'timeline', 'matrix', 'evidence', 'equation', 'editorial', 'layered-network', 'link-budget'].includes(layout)) return editorialSteps(slide, layout);
   const eligible = orderedObjects(slide.objects.filter(o => o.eligible));
   const explicitTitle = eligible.find(o => o.role === 'title');
   const inferredTitle = explicitTitle || eligible.find(o => o.text && o.type === 'sp');
@@ -228,20 +293,20 @@ export async function planAnimations(buffer) {
     if (slide.hasAnimation) warnings.unshift('已有动画默认保留，修改步骤后需勾选重建本页动画');
     const outside = slide.objects.filter(o => o.bounds && (o.bounds.x < 0 || o.bounds.y < 0 || o.bounds.x + o.bounds.w > size.width || o.bounds.y + o.bounds.h > size.height));
     if (outside.length) warnings.push(`${outside.length} 个对象部分位于画布外，保留上传文件位置`);
-    return { number: slide.number, fingerprint: digest(serialize(slide.doc)), title: slide.shapes.find(o => o.text)?.text.slice(0, 90) || `第 ${slide.number} 页`, layout,
+    return { number: slide.number, fingerprint: digest(serialize(slide.doc)), title: (slide.objects.find(o => o.role === 'title')?.text || slide.shapes.find(o => o.text)?.text)?.slice(0,90) || `第 ${slide.number} 页`, layout,
       policy: slide.hidden ? 'skip' : slide.hasAnimation ? 'preserve' : isSteppedPage(slide, layout) ? 'steps' : 'auto', replaceExisting: false,
       transition: 'fade', transitionDuration: 650, steps: defaultSteps(slide, layout), objects: slide.objects, warnings, hasAnimation: slide.hasAnimation, hidden: slide.hidden };
   }) };
 }
-function checkPagePlan(page, slide) {
+function checkPagePlan(page, slide, version = 1) {
   if (page.fingerprint !== digest(serialize(slide.doc))) throw new Error('页面发生变化，请重新上传并生成动画方案');
-  const ids = new Set(slide.objects.filter(o => o.eligible).map(o => o.id)), seen = new Set(), stepIds = new Set();
-  for (const step of page.steps) {
+  const ids = new Set(slide.objects.filter(o => o.eligible || (version === 2 && o.reason === '未识别用途的图形保留静态')).map(o => o.id)), seen = new Set(), stepIds = new Set();
+  for (const step of [...page.steps, ...(page.background || [])]) {
     if (new Set(step.targets).size !== step.targets.length) throw new Error('同一步骤的对象编号重复');
     if (stepIds.has(step.id)) throw new Error('步骤编号重复'); stepIds.add(step.id);
     for (const id of step.targets) {
       if (!ids.has(id)) throw new Error('动画对象不存在或不能安全添加动画，请重新生成方案');
-      if (seen.has(id) && step.effect !== 'emphasis') throw new Error('同一对象不能重复入场，请合并步骤或改用强调');
+      if (seen.has(id) && (version === 1 ? step.effect !== 'emphasis' : isEntrance(step.effect))) throw new Error('同一对象不能重复入场，请合并步骤或改用强调');
       seen.add(id);
     }
   }
@@ -324,20 +389,20 @@ async function disableAutomaticShow(zip) {
   zip.file(file, serialize(doc));
 }
 export async function applyAnimationPlan(buffer, input) {
-  const plan = planSchema.parse(input);
+  const plan = (input?.version === 2 ? v2PlanSchema(pagePlanSchema) : planSchema).parse(input);
   if (plan.fingerprint !== digest(buffer)) throw new Error('文件与动画方案不一致，请重新上传并生成方案');
   const { zip, slides, size } = await openPresentation(buffer);
   if (plan.slides.length !== slides.length || new Set(plan.slides.map(s => s.number)).size !== slides.length) throw new Error('动画方案页数或页码不一致');
-  const report = { totalSlides: slides.length, animatedSlides: 0, animatedObjects: 0, skippedSlides: 0, details: [], powerPointPlaybackValidated: false, wpsPlaybackValidated: false };
+  const report = { totalSlides: slides.length, animatedSlides: 0, animatedObjects: 0, skippedSlides: 0, details: [], genofficePlaybackValidated: false, powerPointPlaybackValidated: false, wpsPlaybackValidated: false };
   for (const slide of slides) {
     const page = plan.slides.find(s => s.number === slide.number); if (!page) throw new Error('动画方案缺少页面');
-    checkPagePlan(page, slide);
+    checkPagePlan(page, slide, plan.version);
     const root = slide.doc.documentElement;
-    const keep = page.policy === 'preserve' || page.policy === 'skip' || slide.hidden || (slide.hasAnimation && !page.replaceExisting) || !page.steps.length;
+    const keep = page.policy === 'preserve' || page.policy === 'skip' || slide.hidden || (slide.hasAnimation && !page.replaceExisting) || (!page.steps.length && !page.background?.length);
     let changed = false;
     if (!keep) {
       removeTiming(root);
-      const timing = slide.doc.importNode(parseXml(presenterTimingXml(page, slide, size)).documentElement, true);
+      const timing = slide.doc.importNode(parseXml(plan.version === 2 ? compileV2Timeline(page, slide, size) : presenterTimingXml(page, slide, size)).documentElement, true);
       const ext = carriers(root, 'extLst')[0];
       if (ext && !pureCarrier(ext, 'extLst')) throw new Error('页面扩展兼容性载体混有其他内容，请用 PowerPoint 另存后再上传');
       root.insertBefore(timing, ext || null);
@@ -347,14 +412,14 @@ export async function applyAnimationPlan(buffer, input) {
         root.removeChild(carrier);
       }
       if (page.transition === 'fade') root.insertBefore(slide.doc.importNode(parseXml(`<p:transition xmlns:p="${NS.p}" spd="med" advClick="1" xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" p14:dur="${page.transitionDuration}"><p:fade/></p:transition>`).documentElement, true), timing);
-      report.animatedSlides++; report.animatedObjects += new Set(page.steps.flatMap(s => s.targets)).size; changed = true;
+      report.animatedSlides++; report.animatedObjects += new Set([...page.steps, ...(page.background || [])].flatMap(s => s.targets)).size; changed = true;
     } else report.skippedSlides++;
     // Existing animation effects survive; automatic slide advance does not.
     for (const transition of descendants(root, NS.p, 'transition')) {
       if (transition.hasAttribute('advTm') || transition.getAttribute('advClick') !== '1') { transition.removeAttribute('advTm'); transition.setAttribute('advClick', '1'); changed = true; }
     }
     if (changed) zip.file(slide.file, serialize(slide.doc));
-    report.details.push({ slide: slide.number, status: keep ? 'preserved' : 'animated', steps: keep ? 0 : page.steps.length, clickSteps: keep ? 0 : page.steps.filter(s => s.trigger === 'click').length });
+    report.details.push({ slide: slide.number, status: keep ? 'preserved' : 'animated', steps: keep ? 0 : page.steps.length, clickSteps: keep ? 0 : page.steps.filter(s => s.trigger === 'click').length, backgroundEffects: keep ? 0 : (page.background || []).length });
   }
   await disableAutomaticShow(zip);
   const output = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });

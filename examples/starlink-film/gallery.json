@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "pictures": [
+    {
+      "file": "deployment.jpg",
+      "tags": [
+        "星链",
+        "卫星堆叠",
+        "Starlink",
+        "卫星部署"
+      ],
+      "title": "Starlink Mission (47926144123).jpg",
+      "author": "Official SpaceX Photos",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Starlink_Mission_(47926144123).jpg",
+      "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sha256": "871fc86132148c07f2e1579044f9e1fa974359a652089b6568a79760e8f2cf8e"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "sea": {
+    "title": "File:Ocean view towards the pale yellow horizon (Unsplash).jpg",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Ocean_view_towards_the_pale_yellow_horizon_%28Unsplash%29.jpg/1920px-Ocean_view_towards_the_pale_yellow_horizon_%28Unsplash%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "Colin Maynard invent",
+    "source": "https://commons.wikimedia.org/wiki/File:Ocean_view_towards_the_pale_yellow_horizon_(Unsplash).jpg",
+    "license": "CC0",
+    "terms": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "sha256": "bbf4f394c2b235adff313dc3b4b7641df4d2fe4afa0d28e29881aab45df3ff54"
+  },
+  "ship": {
+    "title": "File:1330540 Carnival Dream located 173 miles south of Main Pass, Louisiana 2014.jpg",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/1330540_Carnival_Dream_located_173_miles_south_of_Main_Pass%2C_Louisiana_2014.jpg/1920px-1330540_Carnival_Dream_located_173_miles_south_of_Main_Pass%2C_Louisiana_2014.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "U.S. Coast Guard photo courtesy of Coast Guard Air Station New Orleans",
+    "source": "https://commons.wikimedia.org/wiki/File:1330540_Carnival_Dream_located_173_miles_south_of_Main_Pass,_Louisiana_2014.jpg",
+    "license": "Public domain",
+    "terms": "",
+    "sha256": "f112c05ff797bf00809447116ce5ae830f30d33c70ef93609b968dac98e2521d"
+  },
+  "city": {
+    "title": "File:ISS-53 New York City, Night Lights.jpg",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/ISS-53_New_York_City%2C_Night_Lights.jpg/1920px-ISS-53_New_York_City%2C_Night_Lights.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "NASA",
+    "source": "https://commons.wikimedia.org/wiki/File:ISS-53_New_York_City,_Night_Lights.jpg",
+    "license": "Public domain",
+    "terms": "",
+    "sha256": "e7f9851a228104f3074c4e915c8718e6ee16824a81e08e2bb85522fdf2ad43f8"
+  },
+  "launch": {
+    "title": "File:SpaceX, Falcon 9 Starlink 6-3, May 19 2023 (52911023850).jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/6/65/SpaceX%2C_Falcon_9_Starlink_6-3%2C_May_19_2023_%2852911023850%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "author": "Charles & Maggie Boyer",
+    "source": "https://commons.wikimedia.org/wiki/File:SpaceX,_Falcon_9_Starlink_6-3,_May_19_2023_(52911023850).jpg",
+    "license": "CC0",
+    "terms": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "sha256": "262ee975b7e2d885d8e8e42dbc4554203895192765b04fb088cb04638e0f575d"
+  },
+  "globe": {
+    "title": "File:ISS-45 Italy night view (1).jpg",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/ISS-45_Italy_night_view_%281%29.jpg/1920px-ISS-45_Italy_night_view_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "author": "NASA/Scott Kelly",
+    "source": "https://commons.wikimedia.org/wiki/File:ISS-45_Italy_night_view_(1).jpg",
+    "license": "Public domain",
+    "terms": "",
+    "sha256": "1741f06d3dcee9148f394dec50bcf6f4fba0ce56b969f93c30582650e011d0e8"
+  },
+  "cloud": {
+    "title": "File:Ships Wake and Cloudscape, Caribbean 5858.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/0/0f/Ships_Wake_and_Cloudscape%2C_Caribbean_5858.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "author": "ImagePerson",
+    "source": "https://commons.wikimedia.org/wiki/File:Ships_Wake_and_Cloudscape,_Caribbean_5858.jpg",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0",
+    "sha256": "68adc487b6814d819fba83865fd782ab1af4c23d2434ac059354f5725cb26bf2"
+  },
+  "day": {
+    "title": "Blue Marble Next Generation, July 2004",
+    "source": "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/",
+    "author": "NASA Earth Observatory, Reto Stöckli",
+    "url": "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/july/world.topo.bathy.200407.3x5400x2700.jpg",
+    "terms": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "license": "NASA media guidelines",
+    "sha256": "4f4240673a3a1b173d61b92ca4b07bac5fd17059ea5f725ba6da5a9c5386b7ba"
+  },
+  "night": {
+    "title": "Black Marble 2016",
+    "source": "https://science.nasa.gov/svs/black-marble-2016/",
+    "author": "NASA Earth Observatory, Joshua Stevens, Suomi NPP VIIRS",
+    "url": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a030000/a030800/a030876/BlackMarble_2016_global_7km.png",
+    "terms": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "license": "NASA media guidelines",
+    "sha256": "4f2f0a4ef6a73642c3a7920f512a2252adb45bd33dcb2fce1f80d7dd28015447"
+  },
+  "stack": {
+    "title": "Starlink Mission (47926144123).jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/91/Starlink_Mission_%2847926144123%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File:Starlink_Mission_(47926144123).jpg",
+    "author": "Official SpaceX Photos",
+    "license": "CC0",
+    "terms": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "sha256": "871fc86132148c07f2e1579044f9e1fa974359a652089b6568a79760e8f2cf8e"
+  },
+  "dish": {
+    "title": "Starlink Dish 20250111 101122.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/d/d0/Starlink_Dish_20250111_101122.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "source": "https://commons.wikimedia.org/wiki/File:Starlink_Dish_20250111_101122.jpg",
+    "author": "Ka23 13",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0",
+    "sha256": "129994c522c98ba058e39b9573bbdd744ef7b0137edfde5a47f02f10eac10609"
+  },
+  "clouds": {
+    "title": "The Blue Marble (2002), Clouds",
+    "author": "NASA Goddard Space Flight Center, Reto Stöckli",
+    "source": "https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/",
+    "license": "NASA media guidelines",
+    "terms": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "url": "https://assets.science.nasa.gov/content/dam/science/esd/eo/content-feature/bluemarble/images/cloud_combined_2048.jpg",
+    "sha256": "daddaad84d7a33bbbc86cdda3f591099f57cee8607b7bcf3b67eb7e4f7a1c793"
+  }
+}

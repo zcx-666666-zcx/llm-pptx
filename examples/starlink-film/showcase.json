@@ -1,0 +1,184 @@
+{
+  "sourceSha256": "235c955c82267a5554d320fbb7bf1edee62f957fd432d780c56ff72a8286229e",
+  "pages": [
+    {
+      "blocks": [
+        1,
+        2
+      ],
+      "title": "星链",
+      "body": "一张海上照片，如何抵达岸上？",
+      "sources": [
+        "https://starlink.com/technology",
+        "https://starlink.com/public-files/Carnival.pdf"
+      ]
+    },
+    {
+      "blocks": [
+        3,
+        4,
+        5
+      ],
+      "title": "按下发送，照片先去哪儿？",
+      "body": "在接入星链的邮轮上，手机先连上船上的 Wi-Fi。船内网络再把照片交给甲板上的星链终端。",
+      "imageId": "cloud",
+      "flow": [
+        "手机",
+        "Wi-Fi",
+        "星链终端"
+      ],
+      "notes": "这里讲的是邮轮宽带。手机直连卫星时，接入路径会不同。",
+      "sources": [
+        "https://starlink.com/public-files/Carnival.pdf"
+      ]
+    },
+    {
+      "blocks": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "title": "卫星怎样织成网？",
+      "body": "2019 年 5 月，SpaceX 发射了首批 60 颗星链卫星。此后，多次发射逐步扩大了这张网。",
+      "imageId": "launch",
+      "caption": "左下是当年的卫星堆栈。右图记录了另一次星链发射。",
+      "sources": [
+        "https://www.space.com/spacex-launches-60-starlink-internet-satellites.html",
+        "https://commons.wikimedia.org/wiki/File:SpaceX,_Falcon_9_Starlink_6-3,_May_19_2023_(52911023850).jpg"
+      ]
+    },
+    {
+      "blocks": [
+        10,
+        11,
+        12
+      ],
+      "title": "低轨有多低？",
+      "body": "约 550 公里。这是一条星链轨道的示例高度。地球静止卫星离地约 3.6 万公里，信号要走的路远得多。",
+      "caption": "卫星偏离头顶时，信号实际走过的距离还会增加。",
+      "sources": [
+        "https://starlink.com/public-files/Carnival.pdf",
+        "https://starlink.com/public-files/StarlinkLatency.pdf"
+      ]
+    },
+    {
+      "blocks": [
+        13,
+        14,
+        15
+      ],
+      "title": "平板天线如何追星？",
+      "body": "天线单元发出的电波在选定方向上相互增强。调节各单元的相位，波束就能转向，面板可以保持不动。",
+      "imageId": "dish",
+      "caption": "船上的星链天线",
+      "sources": [
+        "https://starlink.com/gb/specifications",
+        "https://starlink.com/technology"
+      ]
+    },
+    {
+      "blocks": [
+        16,
+        17,
+        18
+      ],
+      "title": "下一颗卫星接手",
+      "body": "当卫星快要飞出可用范围，船上的终端可以切换到另一颗可见卫星，继续传送照片。",
+      "caption": "留意金色波束，它标出当前的连接。",
+      "sources": [
+        "https://starlink.com/gm/updates/starlink-beam-switching",
+        "https://starlink.com/bw/support/article/d79d6c7f-b871-78fb-8083-a11f41b45eeb"
+      ]
+    },
+    {
+      "blocks": [
+        19,
+        20,
+        21
+      ],
+      "title": "海面上空的激光接力",
+      "body": "附近没有合适的地面网关时，数据可以先走星间激光链路，再由另一颗卫星送回地面。",
+      "caption": "橙色线连接卫星，蓝色线连接卫星与地面。",
+      "sources": [
+        "https://starlink.com/technology",
+        "https://starlink.com/public-files/StarlinkLatency.pdf",
+        "https://starlink.com/public-files/starlinkProgressReport_2025.pdf#page=53"
+      ]
+    },
+    {
+      "blocks": [
+        22,
+        23,
+        24
+      ],
+      "title": "照片回到地面",
+      "body": "网关接收卫星传回的数据。照片沿地面网络抵达应用服务器，再送到收件人的设备上。",
+      "imageId": "city",
+      "caption": "纽约夜景上的连线仅示意数据流向。",
+      "sources": [
+        "https://starlink.com/public-files/StarlinkLatency.pdf"
+      ]
+    },
+    {
+      "blocks": [
+        25,
+        26,
+        27
+      ],
+      "title": "信号在太空走多久？",
+      "body": "约 3.7 毫秒。假设上行和下行各走 550 公里，按光速约为每秒 30 万公里计算，就能估算两段的单程传播时间。",
+      "caption": "传完整张照片还要看文件大小、上传速率和网络排队时间。",
+      "sources": [
+        "https://starlink.com/public-files/StarlinkLatency.pdf",
+        "https://starlink.com/public-files/Carnival.pdf"
+      ]
+    },
+    {
+      "blocks": [
+        28,
+        29,
+        30
+      ],
+      "title": "邮轮上的星链",
+      "body": "九十多艘。2024 年 5 月，嘉年华集团宣布，全球船队已部署星链。乘客能发照片，船员也能向岸上回传设备状态。",
+      "imageId": "ship",
+      "caption": "右图为部署前的嘉年华梦想号邮轮。",
+      "sources": [
+        "https://www.carnivalcorp.com/media-center/news-releases/carnival-corporation-rolls-out-spacexs-innovative-starlink-across-entire-global-fleet-rivaling-the-best-wi-fi-experiences-available-on-land/",
+        "https://starlink.com/public-files/Carnival.pdf"
+      ]
+    },
+    {
+      "blocks": [
+        31,
+        32,
+        33
+      ],
+      "title": "为什么还会卡顿？",
+      "body": "桅杆可能挡住终端与卫星之间的信号。即使天空开阔，乘客同时上传照片时，也要共享有限的带宽。",
+      "imageId": "sea",
+      "caption": "信号线变红时，桅杆挡住了这条链路。",
+      "sources": [
+        "https://starlink.com/bw/support/article/d79d6c7f-b871-78fb-8083-a11f41b45eeb",
+        "https://starlink.com/public-files/StarlinkLatency.pdf"
+      ]
+    },
+    {
+      "blocks": [
+        34,
+        35,
+        36
+      ],
+      "title": "岸上收到了这片海",
+      "body": "船在走，卫星也在移动。船内网络、低轨卫星和地面网关一路接力，把同一片海送到了另一块屏幕上。",
+      "imageId": "cloud",
+      "seconds": 9,
+      "sources": [
+        "https://starlink.com/technology",
+        "https://starlink.com/public-files/StarlinkLatency.pdf",
+        "https://starlink.com/public-files/Carnival.pdf"
+      ]
+    }
+  ]
+}

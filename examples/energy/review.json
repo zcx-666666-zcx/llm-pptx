@@ -1,0 +1,65 @@
+{
+  "sourceSha256": "7b34e4a03c413364610f92addf12ca46c8c56c658116f837b6df175bb415564e",
+  "pages": [
+    {
+      "blocks": [
+        1,
+        2
+      ],
+      "title": "阳光的去向",
+      "body": "同一束阳光，能让水升上天空，也能让屋顶发电。",
+      "query": "",
+      "sources": [
+        "https://www.usgs.gov/water-science-school/water-cycle"
+      ]
+    },
+    {
+      "blocks": [
+        3,
+        4
+      ],
+      "title": "水汽怎样回到地面？",
+      "body": "水受热蒸发，水汽冷却凝结成小水滴。 降水落到山坡，部分水形成地表径流，沿河道流入海洋。 这是水循环中的一条路径。",
+      "query": "",
+      "sources": [
+        "https://www.usgs.gov/water-science-school/water-cycle"
+      ]
+    },
+    {
+      "blocks": [
+        5,
+        6
+      ],
+      "title": "风怎样带动发电机？",
+      "body": "风经过叶片，两侧的气压差产生升力。 叶片带着转子旋转，再由风力发电机把机械能转成电能。",
+      "query": "",
+      "sources": [
+        "https://www.energy.gov/cmei/systems/how-do-wind-turbines-work"
+      ]
+    },
+    {
+      "blocks": [
+        7,
+        8
+      ],
+      "title": "屋顶上的电从哪里来？",
+      "body": "太阳光照在光伏板上，电池片产生直流电。 逆变器把直流电转换成交流电，电力可以送入电网。 图中省略了并网设备。",
+      "query": "",
+      "sources": [
+        "https://www.energy.gov/cmei/systems/solar-photovoltaic-technology-basics"
+      ]
+    },
+    {
+      "blocks": [
+        9,
+        10
+      ],
+      "title": "为什么灯泡会亮？",
+      "body": "用电池代替电网，观察一个简单电路。 开关闭合，电流通过灯泡，灯丝发光。 开关断开，回路中就没有持续的电流。",
+      "query": "",
+      "sources": [
+        "https://phet.colorado.edu/en/simulations/circuit-construction-kit-dc"
+      ]
+    }
+  ]
+}

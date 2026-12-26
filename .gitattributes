@@ -1,0 +1,14 @@
+*.js text eol=lf
+*.mjs text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+LICENSE text eol=lf
+*.docx binary
+*.pptx binary
+*.gif binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.mp4 binary

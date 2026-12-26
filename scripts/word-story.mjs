@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+import { parseArgs } from 'node:util';
+
+const help = `用法
+  npm run story -- doctor [--json]
+  npm run story -- demo [--offline] [--static-only] [--classic] [--mobile]
+  npm run story -- extract 文档.docx [--max-pages 12]
+  npm run story -- check 文档.docx --review 待校对.json
+  npm run story -- compare 文档.docx --candidate 第一稿.json --candidate 第二稿.json
+  npm run story -- make 文档.docx [--online] [--review review.json] [--reuse-images image-lock.json] [--static-only | --preview | --mobile]
+  npm run story -- animate 已微调.pptx [--scenes 场景目录] [--preview | --mobile] [--mode loops|native|video]
+
+demo 使用星链 Word 示例，首次下载已核对的照片与纹理。缓存齐全后可加 --offline。
+--classic 在 demo 中保留原版示例。--reuse-images 在 make 中按原文段落复用本机缓存的已选网络配图。
+--library 照片目录或图库.json。在 make 中按文件名或标签匹配本地图片，优先于在线搜索。
+--art-dir 配图目录。把生成图按页码存放在 extract 或 check 返回的 illustrations.artDir，使用同一文稿和分镜导入。
+--theme warm 为通用图文页使用暖色纸张、深棕阴影和光尘，默认 standard。技术示意图沿用原来的配色。
+extract 附带场景清单和 review.schema.json。check 离线核对模型返回的 JSON，禁止指定本地文件。
+make 默认只使用原文中的图片和本地绘图。--online 允许用主题关键词检索 Wikimedia Commons。
+--static-only 保留可编辑稿和场景配方。人工微调后保存到新文件，再用 animate。
+--preview 同时导出 1080p 连续视频和独立的浏览器放映文件，demo 默认开启。
+--mobile 包含 --preview，另存 720p 视频和适合手机的放映文件。
+--generic 对示例也走通用抽取。--output 指定新建运行目录的父目录。
+animate 不带场景目录时只为合适的对象增加原生入场动画。
+推荐 loops。video 为实验性嵌入视频，部分客户端可能只显示静态海报。`;
+
+try {
+  const { values: v, positionals: args } = parseArgs({ allowPositionals: true, options: {
+    help: { type: 'boolean', short: 'h' }, preview: { type: 'boolean' }, generic: { type: 'boolean' },
+    json: { type: 'boolean' }, mobile: { type:'boolean' },
+    classic: {type:'boolean'}, 'reuse-images': {type:'string'},
+    'static-only': { type: 'boolean' }, online: { type: 'boolean' }, offline: { type: 'boolean' },
+    review: { type: 'string' }, scenes: { type: 'string' }, mode: { type: 'string' },
+    candidate: { type:'string',multiple:true },
+    library: {type:'string'}, 'art-dir':{type:'string'}, theme:{type:'string'},
+    output: { type: 'string' }, 'max-pages': { type: 'string' }
+  } });
+  const [action, file] = args;
+  if (v.help || !action) console.log(help);
+  else if (action==='doctor') {
+    if (args.length!==1 || Object.keys(v).some(k=>k!=='json')) throw Error(help);
+    const {diagnose,describe}=await import('../src/doctor.js');
+    const report=await diagnose();
+    console.log(v.json?JSON.stringify(report,null,2):describe(report));
+    if (!report.ready.preview) process.exitCode=1;
+  }
+  else {
+    const allowed = {
+      demo: ['offline', 'static-only', 'preview', 'mobile', 'output', 'classic'],
+      extract: ['max-pages', 'output'],
+      check: ['review', 'output'],
+      compare: ['candidate', 'output'],
+      make: ['generic', 'online', 'offline', 'review', 'reuse-images', 'library', 'art-dir', 'theme', 'max-pages', 'static-only', 'preview', 'mobile', 'output', 'mode'],
+      animate: ['scenes', 'preview', 'mobile', 'mode', 'output']
+    };
+    if (!Object.hasOwn(allowed, action) || args.length !== (action === 'demo' ? 1 : 2)) throw Error(help);
+    const extra = Object.keys(v).find(k => !allowed[action].includes(k));
+    if (extra) throw Error(`${action} 不接受参数 --${extra}\n` + help);
+    if (v.offline && v.online) throw Error('不能同时启用在线和离线模式');
+    if (v.theme!==undefined && !['standard','warm'].includes(v.theme)) throw Error('theme 仅支持 standard、warm');
+    if (v['static-only'] && (v.preview || v.mobile || v.mode)) throw Error('静态阶段不接受预览或动画类型参数');
+    if (v.mode && !['native', 'loops', 'video'].includes(v.mode)) throw Error('mode 仅支持 native、loops、video');
+    if (v.review && v['max-pages']) throw Error('已指定编辑脚本，页数由脚本决定');
+    const options = { output: v.output, demo: action === 'demo', mode: v.mode, generic: v.generic, review: v.review, staticOnly: v['static-only'],
+      classic:v.classic, reuseImages:v['reuse-images'], candidates:v.candidate, library:v.library, artDir:v['art-dir'], theme:v.theme,
+      mobile:v.mobile, preview: v.preview || v.mobile || (action === 'demo' && !v['static-only']), online: v.online, offline: v.offline,
+      maxPages: v['max-pages'] === undefined ? undefined : Number(v['max-pages']), scenes: v.scenes };
+    const { exampleWord, extractWorkflow, checkWorkflow, compareWorkflow, makeWorkflow, animateWorkflow }=await import('../src/story/workflow.js');
+    const run = { extract: extractWorkflow, check: checkWorkflow, compare:compareWorkflow, animate: animateWorkflow }[action] || makeWorkflow;
+    const result=await run(action === 'demo' ? exampleWord : file, options);
+    console.log(JSON.stringify(result, null, 2));
+    if (action==='compare' && !result.validCount) process.exitCode=1;
+  }
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

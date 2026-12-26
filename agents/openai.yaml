@@ -1,0 +1,4 @@
+interface:
+  display_name: "Word 动态演示"
+  short_description: "从 Word 构建可编辑 PPT、连续动画、离线放映和手机视频"
+  default_prompt: "用 $llm-pptx 把我的 Word 做成一份图文演示，先核对来源和静态稿，再为保存后的稿件编排连续动画和手机预览。"
