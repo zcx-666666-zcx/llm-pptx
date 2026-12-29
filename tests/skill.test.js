@@ -37,6 +37,9 @@ test('skill package is reproducible, has a pinned offline workflow and excludes 
   assert((await read('src/story/showcase.html')).includes('搜索标题或字幕'));
   assert((await read('src/story/revisions.html')).includes('改稿对照'));
   assert((await read('src/story/revisions.js')).includes('revisionWorkflow'));
+  assert((await read('src/story/edits.js')).includes('inspectWorkflow'));
+  assert((await read('src/story/edits.html')).includes('改稿检查'));
+  assert((await read('src/story/outputs.html')).includes("link('inspection'"));
   assert((await read('src/story/outputs.html')).includes('逐页预览'));
   assert((await read('scripts/word-story.mjs')).includes('showcaseWorkflow'));
   for(const example of ['coffee','mechanics','night']){

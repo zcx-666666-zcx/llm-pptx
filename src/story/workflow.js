@@ -24,6 +24,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { loadProposal, examineProposal, promptFor, auditStructure } from './reviews.js';
 import { writePlayer } from './player.js';
 import { writeStartPage } from './outputs.js';
+import { inspectSaved,writeInspection } from './edits.js';
 import {audienceZip,audienceCredits} from './audience.js';
 import { captionDraft, loadCaptions, rehearsal, saveCaptions } from './captions.js';
 import { artifacts, inRun, officeCLI, readJSON, two, writeJSON } from './run.js';
@@ -157,6 +158,7 @@ function ordinaryScene(page, assets, maps) {
 export async function restoreRecipe(dir, original, run={state:{}}) {
   const recipe = await readJSON(path.join(dir, 'recipe.json'));
   const posters={records:original.scenes,verify:posterGuard(run,dir,original,recipe)};
+  if(Object.hasOwn(original,'recipeSha256'))posters.from=dir;
   const { sample, art, pages } = recipe;
   if (recipe.version !== 1 || !pages?.length || pages.length > 60 || pages.length !== original.scenes.length ||
       pages.some((p, i) => p.id !== i + 1 || !Number.isFinite(p.phase) || p.scene !== original.scenes[i].scene ||
@@ -365,7 +367,7 @@ export async function rehearseWorkflow(file,options={}) {
   },{output:options.output});
 }
 
-async function finish(run, input, options, knownStatic) {
+async function finish(run, input, options, knownStatic, revision) {
   if(options.credits && !options.audience)throw Error('--credits 仅用于 --audience 观众包');
   if(options.audience)options={...options,mobile:true};
   const credits=await audienceCredits(options.credits);
@@ -376,6 +378,7 @@ async function finish(run, input, options, knownStatic) {
   const inputBytes = (await stat(input)).size;
   if (inputBytes > 30 * 1024 * 1024) throw Error('PPTX 文件超过 30 MiB，请分卷处理');
   const fingerprint = sha256(await readFile(input));
+  if (revision && fingerprint!==revision.expected) throw Error('检查后保存稿发生变化，请重新运行');
   if(options.captions && !options.preview)throw Error('导入讲稿时请同时选择 --preview、--mobile 或 --vertical');
   const custom=options.captions && (await planTalk(input,requested,options.captions)).timeline;
   const source = requested ? await preparePlayback(run, requested, { ...options, mode }, inputBytes) : {};
@@ -386,7 +389,7 @@ async function finish(run, input, options, knownStatic) {
   const filmQA = deck.film === deck.animated ? nativeQA : await inspectDeck(run, deck.film, 'dynamic', n);
   const deviations = await compareRenders(staticQA, filmQA, deck.plan);
   await writeJSON(path.join(run.dir, 'render-comparison.json'), deviations);
-  const warnings = [...deck.warnings, ...run.state.warnings];
+  const warnings = [...(revision?.warnings??[]), ...deck.warnings, ...run.state.warnings];
   for (const m of deck.matches) {
     if (m.reason && !warnings.some(w=>w.slide===m.page && w.message===m.reason)) warnings.push({ slide:m.page,message:m.reason });
   }
@@ -395,6 +398,10 @@ async function finish(run, input, options, knownStatic) {
   const canPreview = deck.matches.some(m => m.target) &&
     deck.matches.every(m => m.preserved === '隐藏页' || m.target && m.record.clip);
   const editChecks = {};
+  if(revision?.edit){
+    const {readback,sameMedia,pageStructureUnchanged}=revision.edit;
+    editChecks.static={readback,sameMedia,pageStructureUnchanged};
+  }
   if (deck.plan.slides.some(s=>s.objects.some(o=>o.type==='sp' && o.text?.trim()))) {
     const copies = {native:deck.animated};
     if (!knownStatic) copies.static=deck.static;
@@ -440,17 +447,19 @@ async function finish(run, input, options, knownStatic) {
     else warnings.push({ message: '存在自有动画或没有匹配底图的页面，未用旧素材生成有误的连续预览，动态 PPTX 已保存' });
   }
   const native = deck.native;
+  if(revision)await revision.confirm();
   const result = {
+    ...revision?.extra,
     static: deck.static, dynamic: deck.film, native: deck.animated, mode: deck.mode, video, player, mobileVideo, mobilePlayer,
     verticalVideo, captions, rehearsal:editor, audience,
-    scenes: source.directory, originalScenes: requested, plan: native.planPath, checks: path.join(run.dir, 'film-verification.json'),
+    scenes: source.directory, originalScenes: requested, mediaReuse:run.state.mediaReuse, plan: native.planPath, checks: path.join(run.dir, 'film-verification.json'),
     verification: { pages: n, editChecks, motionLayers: deck.media.length, nativeObjects: native.report.animatedObjects,
       skipped: native.report.skippedSlides, structure: deck.structural, staticLayout: staticQA.counts, dynamicLayout: filmQA.counts,
       staticGrid: staticQA.grid, dynamicGrid: filmQA.grid, sampled, playback: deck.actualPlayback }, warnings
   };
   // A nested make run links its authored and animated files from one page
   // in the parent directory, never via ../ references in the subdirectory.
-  if(!knownStatic)result.entry=await writeStartPage(run.dir,result,{
+  if(!knownStatic||revision)result.entry=await writeStartPage(run.dir,result,{
     files:staticQA.files,slides:deck.plan.slides,timeline:captions&&await readJSON(captions.json)
   });
   await writeJSON(path.join(run.dir, 'result.json'), result);
@@ -461,12 +470,18 @@ async function finish(run, input, options, knownStatic) {
 // backgrounds. All XML (including notes, slide order, edits and animation
 // timelines) stays byte-for-byte the author's. The new library is separate.
 export async function refreshWorkflow(file,options={}) {
+  return refreshPass(file,options);
+}
+
+async function refreshPass(file,options,revision) {
   if(!options.scenes)throw Error('刷新表格需要用 --scenes 指定与手改稿匹配的场景目录');
   const input=path.resolve(file),from=path.resolve(options.scenes);
   if(path.extname(input).toLowerCase()!=='.pptx' || (await stat(input)).size>30*1024*1024)
     throw Error('请指定不超过 30 MiB 的静态 PPTX');
   return inRun('refresh',{input,scenes:from},async run=>{
     const bytes=await readFile(input),original=await readJSON(path.join(from,'index.json'));
+    if(revision && (sha256(bytes)!==revision.sha256 || sha256(JSON.stringify(original))!==revision.librarySha256))
+      throw Error('手改稿或场景索引在检查后发生变化，请重新检查');
     if(original.version!==1 || !original.scenes?.length || original.scenes.length>60)throw Error('无效的场景目录');
     const {matches,plan}=await inspectScenes(bytes,original,{inspectData:true});
     const pending=matches.filter(m=>m.changedTable);
@@ -489,7 +504,7 @@ export async function refreshWorkflow(file,options={}) {
       changes.push({part,file:item.file,record});
       log.push({page:item.page,sourcePage:p.id,kind:p.variant,cells:changed.changes});
     }
-    const scenes=await createFrames(run,recipe.pages,recipe.scene,{posters:{...recipe.posters,changed:seen}});
+    const scenes=await createFrames(run,recipe.pages,recipe.scene,{posters:{...recipe.posters,changed:seen},retainMedia:true});
     const next=await readJSON(path.join(scenes,'index.json'));
     if(next.scenes.some((r,i)=>!seen.has(r.page) && r.sha256!==original.scenes[i].sha256))
       throw Error('未修改页的底图无法复现，已停止刷新');
@@ -512,24 +527,64 @@ export async function refreshWorkflow(file,options={}) {
       preserved:matches.filter(m=>m.preserved).map(m=>({page:m.page,reason:m.preserved}))};
     await writeJSON(report,proof);
     const talk=await planTalk(result,scenes,undefined,{optional:true});
-    const warnings=[...talk.warnings,{message:'只重画了图表。请核对标题、正文、备注和数据结论，重新审校讲稿。'}];
+    const warnings=[...talk.warnings,...run.state.warnings.map(message=>({message})),{message:'只重画了图表。请核对标题、正文、备注和数据结论，重新审校讲稿。'}];
     if(!edit.sameMedia || !edit.pageStructureUnchanged)warnings.push({message:'GenOffice 另存时媒体或几何发生变化，请核对编辑报告'});
     let captions,editor;
     if(talk.timeline){
       captions=await saveCaptions(run.dir,talk.timeline);
       editor=await rehearsal(run.dir,talk.timeline,qa,{marks:talk.marks,warnings});
     }
-    const saved={static:result,scenes,report,...proof,staticGrid:qa.grid,layout:qa.counts,
+    const saved={static:result,scenes,report,...proof,mediaReuse:run.state.mediaReuse,staticGrid:qa.grid,layout:qa.counts,
       editReadback:edit.readback,captions,rehearsal:editor,warnings};
     saved.entry=await writeStartPage(run.dir,saved,{files:qa.files,slides:plan.slides,timeline:talk.timeline});
-    return saved;
-  },{output:options.output});
+    return revision ? {saved,qa,edit} : saved;
+  },{output:options.output,lease:revision?.lease});
+}
+
+// Explicit opt-in only. Both phases use the same build lease. An author can
+// always stop at the nested, independent refreshed draft and its audit.
+async function continueSaved(run,input,options) {
+  const report=await inspectSaved(input,options.scenes,options.baseline);
+  const files=await writeInspection(run.dir,report);
+  const {next,counts}=report;
+  const inspection={...files,next,counts};
+  run.state.inspection=inspection;
+  await run.log();
+  if(next==='review') {
+    const pages=report.pages.filter(p=>p.state==='review');
+    throw Error('请先核对第 '+pages.map(p=>p.page).join('、')+' 页。'+pages[0].reason+' 详见 '+files.html);
+  }
+  const confirm=async()=>{
+    const again=await inspectSaved(input,options.scenes,options.baseline);
+    if(!isDeepStrictEqual(again,report)) throw Error('手改稿、对照稿或场景配方已变化，请按最后保存的文件重新检查');
+  };
+  const state={confirm,expected:report.sha256,extra:{inspection}};
+  if(next!=='refresh')return finish(run,input,options,undefined,state);
+
+  const {dir,saved,qa,edit}=await refreshPass(input,{scenes:options.scenes,output:run.dir},
+    {lease:run.lease,sha256:report.sha256,librarySha256:report.librarySha256});
+  const expected=report.pages.filter(p=>p.state==='refresh');
+  if(expected.length!==saved.changes.length || saved.changes.some((change,i)=>
+    change.page!==expected[i].page || change.sourcePage!==expected[i].sourcePage ||
+    !isDeepStrictEqual(change.cells,expected[i].cells))) throw Error('刷新结果与改稿检查不符，请核对新静态稿');
+  await confirm();
+  state.expected=saved.sha256;
+  state.edit=edit;
+  state.warnings=saved.warnings;
+  state.extra.refresh={dir,entry:saved.entry,static:saved.static,scenes:saved.scenes,report:saved.report,
+    inputSha256:saved.inputSha256,sha256:saved.sha256,changes:saved.changes,mediaReuse:saved.mediaReuse};
+  run.state.refreshed=saved.static;
+  await run.log();
+  process.stderr.write('已更新图表，静态副本 '+saved.static+'\n');
+  return finish(run,saved.static,{...options,scenes:saved.scenes},qa,state);
 }
 
 export async function animateWorkflow(file, options = {}) {
   const input = path.resolve(file);
   if (path.extname(input).toLowerCase() !== '.pptx') throw Error('请指定已保存的 .pptx 文件');
-  return inRun('motion', { input, ...options }, run => finish(run, input, options), { output: options.output });
+  if(options.baseline&&!options.refresh)throw Error('animate 比较上次稿件时请使用 --refresh');
+  return inRun('motion', { input, ...options }, run => options.refresh
+    ? continueSaved(run,input,options) : finish(run,input,options), { output: options.output });
 }
 
 export async function makeWorkflow(file, options = {}) {

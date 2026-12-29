@@ -1,6 +1,6 @@
 ---
 name: llm-pptx
-description: 将 Word 制作成可编辑 PowerPoint，把保存后的 PPTX 编排为动态演示、互动网页、字幕和横竖屏视频，按帧比较两版改稿，或将多份观众包汇成可搜索的离线放映厅。用于讲课、业务汇报、原理演示、改稿排练、观众包导出及不同模型分镜的核对。仅提取或润色普通文稿无需使用。
+description: 将 Word 制作成可编辑 PowerPoint，检查另存稿的标题、正文与表格变化，按需刷新图表，把保存后的 PPTX 编排为动态演示、互动网页、字幕和横竖屏视频，按帧比较两版改稿，或将多份观众包汇成可搜索的离线放映厅。用于讲课、业务汇报、原理演示、改稿排练、观众包导出及不同模型分镜的核对。仅提取或润色普通文稿无需使用。
 ---
 
 # 从文稿到放映
@@ -37,6 +37,8 @@ description: 将 Word 制作成可编辑 PowerPoint，把保存后的 PPTX 编�
 ## 从保存后的 PPTX 生成动效
 
 - 仅处理保存到磁盘的新副本。不要强制改写正在打开的文件。运行 `node scripts/codex-animation.js plan "微调后.pptx"` 检查页序、分组、对象 ID 和原有动画。手工修改的文字及图片位置以当前文件为准。
+- 用户提供了手改稿和配套场景时，先执行 `node scripts/word-story.mjs inspect "微调后.pptx" --scenes "原场景目录" --baseline "上次静态稿.pptx" --output "交付目录"`。没有上一版时省略 `--baseline` 并说明标题对照的是分镜。查看 `inspection.html` 和 `next`。遇到 `review` 逐页检查报错，遇到 `preserve` 说明没有可编排的可见页。报告含改前改后的文案，不放入观众包。
+- 已核对保存稿，用户希望直接更新并生成影片时，运行 `node scripts/word-story.mjs animate "微调后.pptx" --scenes "原场景目录" --refresh --mode video --mobile --output "交付目录"`。有上一版时可加 `--baseline`。核对 `refresh.changes`、新静态稿与讲稿。只有先审静态稿的需求时，独立执行 `refresh` 并停在静态稿。记录用过的场景及实际重画的页，不把背景复用当成整页不变。
 - 有对应场景时运行 `node scripts/word-story.mjs animate "微调后.pptx" --scenes "原场景目录" --mobile --output "交付目录"`。默认输出原生文字入场和连续动图，手动换页。`--mobile` 同时生成 1080p 和 720p 版本。桌面预览可用 `--preview`。移动表格、替换底图或更改数据可能令旧动画失配，查看警告，重新核对原文和规格。不要绕过素材指纹或用旧画面冒充更新后的内容。
 - 用户希望 PPTX 有整页影片的效果、参考的是前端成片，或客户端只能显示静止动图时，用同一份保存稿与配套场景再执行 `animate`，加 `--mode video --preview`。保留静态稿与原生动画，给整页影片版单独命名。检查 `embedded/verification.json`、标题入场、循环、手动翻页以及跨页黑帧。整页短片覆盖在原对象上，修改时回到静态稿。未实测的客户端用 MP4 备用。
 - 若用户要比较两次制作，准备好同一项目两轮的 `--audience` 输出。运行 `node scripts/word-story.mjs revisions "原稿/audience.zip" "改稿/audience.zip" --output "交付目录"`。核对 `revisions.html` 与 `revisions.json`，点击改动页，比较表格和字幕。按 X 看像素差异，D 回到并排。仅换图或改版式也要检查全部页。不能对齐时分别放映两版，告知原因。转发前检查两份原稿中的内容和署名。

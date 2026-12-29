@@ -57,6 +57,18 @@ test('a missing video API or aborted source does not manufacture zero dropped fr
     ['第 2 页浏览器报告掉帧 1']);
 });
 
+test('conflicting frame counters are disclosed alongside the original drop count',()=>{
+  for(const field of ['frames','total']){
+    const metrics={duration:60,[field]:1460,dropped:499,uniqueMediaTimes:1440};
+    const notes=frameWarnings(metrics,24,'对照');
+    assert(notes.some(line=>line.includes('掉帧 499')));
+    assert(notes.some(line=>/961.*1440.*屏幕/.test(line)));
+    assert.equal(metrics.dropped,499);
+    assert(!frameWarnings({...metrics,uniqueMediaTimes:956},24,'对照').some(line=>line.includes('屏幕')));
+    assert(!frameWarnings({...metrics,dropped:undefined},24,'对照').some(line=>line.includes('屏幕')));
+  }
+});
+
 test('each standalone variant embeds an exact script digest, a license and no external resources',async()=>{
   for(const sorter of [false,true])for(const globe of [false,true]){
     const [head,tail]=await playerTemplate(sorter,globe),html=head+inlineData([{label:'</script><script>1</script>'}])+tail;

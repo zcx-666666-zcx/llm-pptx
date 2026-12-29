@@ -7,15 +7,15 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, realpath, stat, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { join, resolve } from 'node:path';
-import { observePlayback } from './playback-metrics.mjs';
+import { observePlayback, frameWarnings } from './playback-metrics.mjs';
 
 const {values,positionals}=parseArgs({allowPositionals:true,options:{
   engine:{type:'string',default:'chrome'},output:{type:'string',default:'artifacts'},
-  'play-through':{type:'boolean'},help:{type:'boolean',short:'h'}
+  'play-through':{type:'boolean'},'play-only':{type:'boolean'},help:{type:'boolean',short:'h'}
 }});
 const {engine}=values;
 if(values.help||positionals.length!==1||!['chrome','msedge','chromium','webkit'].includes(engine)) {
-  console.log('npm run proof:revisions -- revisions.html [--engine chrome|msedge|chromium|webkit] [--play-through] [--output artifacts]');
+  console.log('npm run proof:revisions -- revisions.html [--engine chrome|msedge|chromium|webkit] [--play-through | --play-only] [--output artifacts]');
   process.exit(values.help?0:2);
 }
 const file=await realpath(positionals[0]);
@@ -189,13 +189,15 @@ async function through() {
   assert.deepEqual(observed.pages,plan.pages.map(p=>p.page));
   assert.equal(observed.lastFrame,plan.durationMs*.024-1);
   report.through=observed;
+  report.frameWarnings=frameWarnings(observed.quality,24,'对照影片');
+  for(const warning of report.frameWarnings)console.log(warning);
   console.log('through',observed.pages.length,'pages',observed.quality.dropped,'dropped');
   await ctx.close();
 }
 
 try {
-  for(const view of [['desktop',1440,900,false],['phone',390,844,true],['small',320,640,true],['tablet',820,1180,true],['landscape',844,390,true]])await check(...view);
-  if(values['play-through'])await through();
+  if(!values['play-only'])for(const view of [['desktop',1440,900,false],['phone',390,844,true],['small',320,640,true],['tablet',820,1180,true],['landscape',844,390,true]])await check(...view);
+  if(values['play-through']||values['play-only'])await through();
   assert.equal(report.networkRequests,0);
   assert.deepEqual(report.errors,[]);
   report.complete=true;

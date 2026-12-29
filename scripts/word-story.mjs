@@ -9,8 +9,9 @@ const help = `用法
   npm run story -- compare 文档.docx --candidate 第一稿.json --candidate 第二稿.json [--strict]
   npm run story -- make 文档.docx [--online] [--review review.json] [--strict] [--reuse-images image-lock.json] [--static-only | --preview | --mobile] [--vertical]
   npm run story -- rehearse 已微调.pptx --scenes 场景目录 [--captions talk.json]
+  npm run story -- inspect 已微调.pptx --scenes 场景目录 [--baseline 上次稿.pptx] [--output 交付目录]
   npm run story -- refresh 已改数值.pptx --scenes 场景目录 [--output 交付目录]
-  npm run story -- animate 已微调.pptx [--scenes 场景目录] [--preview | --mobile] [--vertical] [--captions talk.json] [--mode loops|native|video]
+  npm run story -- animate 已微调.pptx [--scenes 场景目录] [--refresh] [--baseline 上次稿.pptx] [--preview | --mobile] [--vertical] [--captions talk.json] [--mode loops|native|video]
   npm run story -- showcase 第一份/audience.zip 第二份/audience.zip [--title "离线放映厅"] [--output 交付目录]
   npm run story -- revisions 原稿/audience.zip 改稿/audience.zip [--title "改稿对照"] [--output 交付目录]
 
@@ -23,6 +24,8 @@ extract 附带场景清单和 review.schema.json。check 离线核对模型返�
 --strict 在 check、compare 或 make --review 中要求段落引用完整、原表和已识别的编号流程完整展示，并核对可识别的行名与量值。
 make 默认只使用原文中的图片和本地绘图。--online 允许用主题关键词检索 Wikimedia Commons。
 --static-only 保留可编辑稿和场景配方。人工微调后保存到新文件，再用 animate。
+inspect 仅检查已保存的文件和配套场景，生成 inspection.html 和 inspection.json。无需启动编辑器。
+animate --refresh 先核对手改稿，有数据变化时刷新图表并保留新的可编辑稿，再从保存稿生成动效。
 refresh 根据同一张原生表里的新数值重画图表。请检查新副本和讲稿，并把新的 static 和 scenes 一起交给 animate。
 rehearse 生成无需联网的排练页，支持修改讲解文案和时间。--captions 仅接受与已保存 PPTX 匹配的讲稿，内容会在观众端公开。
 --preview 同时导出 1080p 连续视频和独立的浏览器放映文件，demo 默认开启。
@@ -38,7 +41,7 @@ animate 不带场景目录时只为合适的对象增加原生入场动画。
 
 try {
   const { values: v, positionals: args } = parseArgs({ allowPositionals: true, options: {
-    help: { type: 'boolean', short: 'h' }, preview: { type: 'boolean' }, generic: { type: 'boolean' },
+    help: { type: 'boolean', short: 'h' }, refresh:{type:'boolean'}, baseline:{type:'string'}, preview: { type: 'boolean' }, generic: { type: 'boolean' },
     audience: { type:'boolean' }, credits: {type:'string'}, title: {type:'string'},
     json: { type: 'boolean' }, mobile: { type:'boolean' }, vertical: {type:'boolean'},
     classic: {type:'boolean'}, 'reuse-images': {type:'string'},
@@ -50,6 +53,11 @@ try {
   } });
   const [action, file] = args;
   if (v.help || !action) console.log(help);
+  else if(action==='inspect'){
+    if(args.length!==2||Object.keys(v).some(k=>!['scenes','output','baseline'].includes(k)))throw Error('inspect 只接受已保存稿、--scenes、--baseline 和 --output');
+    const {inspectWorkflow}=await import('../src/story/edits.js');
+    console.log(JSON.stringify(await inspectWorkflow(file,v),null,2));
+  }
   else if(action==='revisions'){
     if(Object.keys(v).some(k=>!['title','output'].includes(k)))throw Error(help);
     const {revisionWorkflow}=await import('../src/story/revisions.js');
@@ -76,7 +84,7 @@ try {
       make: ['generic', 'online', 'offline', 'review', 'reuse-images', 'library', 'art-dir', 'theme', 'max-pages', 'static-only', 'preview', 'mobile', 'vertical', 'output', 'mode'],
       rehearse: ['scenes','captions','output'],
       refresh: ['scenes','output'],
-      animate: ['scenes', 'preview', 'mobile', 'vertical', 'mode', 'captions', 'output']
+      animate: ['scenes', 'refresh', 'baseline', 'preview', 'mobile', 'vertical', 'mode', 'captions', 'output']
     };
     if (!Object.hasOwn(allowed, action) || args.length !== (action === 'demo' ? 1 : 2)) throw Error(help);
     if(['demo','make','animate'].includes(action))allowed[action].push('audience','credits');
@@ -84,13 +92,15 @@ try {
     if(action==='make' && v.strict && !v.review)throw Error('make --strict 需同时指定 --review');
     const extra = Object.keys(v).find(k => !allowed[action].includes(k));
     if (extra) throw Error(`${action} 不接受参数 --${extra}\n` + help);
+    if (v.baseline && !v.refresh) throw Error('animate 要比较上次稿件，请同时使用 --refresh 和 --scenes');
+    if (v.refresh && !v.scenes) throw Error('animate --refresh 需要 --scenes 指定与手改稿配套的场景目录');
     if (v.offline && v.online) throw Error('不能同时启用在线和离线模式');
     if (v.theme!==undefined && !['standard','warm'].includes(v.theme)) throw Error('theme 仅支持 standard、warm');
     if(v.credits!==undefined && (!v.credits.trim()||!v.audience))throw Error('--credits 仅用于 --audience 观众包，需要有效文件');
     if (v['static-only'] && (v.preview || v.mobile || v.vertical || v.audience || v.mode)) throw Error('静态阶段不接受预览或动画类型参数');
     if (v.mode && !['native', 'loops', 'video'].includes(v.mode)) throw Error('mode 仅支持 native、loops、video');
     if (v.review && v['max-pages']) throw Error('已指定编辑脚本，页数由脚本决定');
-    const options = { output: v.output, demo: action === 'demo', mode: v.mode, generic: v.generic, review: v.review, staticOnly: v['static-only'],
+    const options = { output: v.output, demo: action === 'demo', mode: v.mode, generic: v.generic, review: v.review, refresh:v.refresh, baseline:v.baseline, staticOnly: v['static-only'],
       audience:v.audience,credits:v.credits,strict:v.strict,
       classic:v.classic, reuseImages:v['reuse-images'], candidates:v.candidate, library:v.library, artDir:v['art-dir'], theme:v.theme,
       mobile:v.mobile, vertical:v.vertical, captions:v.captions, preview: v.preview || v.mobile || v.vertical || (action === 'demo' && !v['static-only']), online: v.online, offline: v.offline,

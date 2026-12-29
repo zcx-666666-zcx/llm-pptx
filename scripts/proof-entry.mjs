@@ -78,6 +78,20 @@ async function check(width,height,touch){
       Object.values(files).map(f=>decodeURIComponent(f.href)).sort());
     await p.locator('summary').click();
   }
+  if(files.inspection){
+    await click(p.locator('#file-inspection'));
+    await p.waitForURL(new URL(files.inspection.href,url).href);
+    assert.equal(await p.locator('script').count(),0);
+    const inspected=await p.locator('article').count();
+    assert(inspected>=pages.length);
+    assert.equal(await p.locator('.stats b').first().textContent(),String(inspected));
+    const more=p.locator('details:not([open]) summary');
+    if(await more.count())await click(more);
+    await p.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth+1);
+    await p.screenshot({path:join(out,'inspection-'+width+'.jpg'),fullPage:true,quality:86});
+    run.inspected=inspected;
+    await open();
+  }
   if(pages.length){
     const i=Math.min(4,pages.length-1),page=pages[i],tile=p.locator('#rail button').nth(i);
     await click(tile);

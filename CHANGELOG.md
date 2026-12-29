@@ -1,5 +1,13 @@
 # 版本记录
 
+## 0.7.0
+
+- 新增 `inspect`。对照保存稿、场景库和可选的上一版静态稿，逐页列出标题、正文摘录和表格数值的变化。检查单是可离线打开的 HTML，另有 JSON 供程序读取。
+- `animate --refresh` 可在同一次制作里检查保存稿、按需更新图表、保留新静态稿并生成动画。匹配不确定时先报告页码与原因。普通 `animate` 保持原有行为。
+- 刷新时沿用能校验的未改背景。所有页面的文字、原生表格和播放前景仍从当前稿读取。相同输入重复刷新时保留图像条目的时间，避免讲稿因写入时间不同而失配。
+- 对照页支持 `proof:revisions --play-only`。在掉帧读数与逐帧回调不一致时，保留两项读数并提示在目标屏幕复查。
+- 发布[夜读改稿练习包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-edit-kit.zip)、[检查单](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-inspection.html)和[逐帧对照](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-changes.html)，可从已有静态稿练习，也能直接看成片。
+
 ## 0.6.0
 
 - 发布[离线放映室](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-studio.zip)。星链与夜读共 19 页，提供四个片段、原文、可编辑稿与放映文件。

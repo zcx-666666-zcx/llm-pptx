@@ -54,6 +54,11 @@ export function observePlayback({root=document,totals=(window.playbackTotals=[])
 export function frameWarnings(clip,fps,prefix) {
   const expected=Math.round(clip.duration*fps),total=clip.frames??clip.total,notes=[];
   if(clip.dropped>0)notes.push(prefix+'浏览器报告掉帧 '+clip.dropped);
+  // Some engines report more distinct callback times than total minus
+  // dropped. Report both numbers. Neither measures the physical display.
+  if(Number.isFinite(total)&&clip.dropped>0&&clip.uniqueMediaTimes>total-clip.dropped)
+    notes.push(prefix+'总帧数减掉帧数为 '+(total-clip.dropped)+'，回调记录了 '+clip.uniqueMediaTimes+
+      ' 个不同时间点。两项计数不一致，请在目标屏幕上复查。');
   if(expected>0&&total!==undefined&&total!==expected)notes.push(prefix+'浏览器计帧与文件帧数不一致');
   if(clip.uniqueMediaTimes===undefined)notes.push(prefix+'没有取得逐帧回调');
   else if(expected>0 && clip.uniqueMediaTimes<expected-2){

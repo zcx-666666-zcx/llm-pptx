@@ -32,6 +32,7 @@ async function links(dir,result) {
     await add(key,file,'.'+key);
   }
   await add('audience',result.audience?.file,'.zip');
+  await add('inspection',result.inspection?.html,'.html');
   return out;
 }
 

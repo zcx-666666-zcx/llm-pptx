@@ -149,6 +149,32 @@ npm run story -- make "材料.docx" --art-dir "项目/本次提取目录/illustr
 
 可参照[咖啡示例的清单](../examples/coffee/illustrations/brief.json)。若选择 `compare` 中的一稿，再用 `check` 处理对应的 `accepted-NN.json` 即可取得与该稿匹配的配图清单。
 
+### 检查手改稿
+
+在 WPS、PowerPoint 或 GenOffice 里把静态稿另存为新文件，保存并关闭。将上次的静态稿及其 `scenes` 文件夹一起留下。可以用[夜读改稿练习包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-edit-kit.zip)跟着做。完整解压到已安装依赖的项目目录，打开 `夜读改稿/index.html`。
+
+```bash
+npm run story -- inspect "夜读改稿/edited.pptx" --baseline "夜读改稿/before.pptx" --scenes "夜读改稿/scenes" --output "交付"
+```
+
+打开返回的 `html`。`inspect` 在本机读取 PPTX、场景索引和配方，无需启动编辑器、视频编码器或模型。它不渲染版面，也不判断图片、备注和结论是否正确。`inspection.html` 与 `inspection.json` 可能包含改前改后的敏感信息，请留在制作端。
+
+- 页面按原始底图匹配，换序后仍显示对应页码。`--baseline` 指向之前的静态稿，用于核对可见标题和正文摘录。标题最多读取 42 个字符，正文摘录最多 2400 个字符，重复内容会合并。缺少唯一匹配时标记为未比较。不指定上一版时只对照场景分镜的短标题，可能包含更早的修改。
+- 表格始终与这套场景的图表数据对照。例中第 3 页增加两席，第 5 页两处交接时间各推迟 5 分钟，第 6 页模拟到访人数从 48 调到 56。封面改为《晚归人的书房》。[查看真实输出](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-inspection.html)。
+- 根据 JSON 的 `next` 决定下一步。`animate` 表示可以继续，`refresh` 表示先更新图表，`review` 列出需要人工核对的页，`preserve` 表示没有可以新增动画的页。`inspect` 成功写出报告不代表所有页都通过。隐藏页保留但不进入影片。已有动画保持原样，有这种可见页时不生成整套连续预览。
+
+已经核对静态稿，需要合成整页影片时，可以一步继续。
+
+```bash
+npm run story -- animate "夜读改稿/edited.pptx" --baseline "夜读改稿/before.pptx" --scenes "夜读改稿/scenes" --refresh --mode video --mobile --output "交付"
+```
+
+`animate --refresh` 先做相同的检查。遇到 `review` 会在重绘前停下，错误信息指向报告。只有标题、正文或页序变动时直接使用新稿。需要更新图表时，`refresh.static`、`refresh.scenes` 和 `refresh.report` 分别指向新的可编辑副本、对应场景和逐格记录。制作完成后，下一轮用顶层 `static` 和 `scenes`。入口里的「改稿检查」展示本次生成前的情况。
+
+制作时只沿用通过配方、底图、时长、格式、容量和文件摘要检查的未改背景。`mediaReuse.clips` 与 `mediaReuse.loops` 按场景原页码列出沿用的 MP4 和 GIF。更新图表时还可看 `refresh.mediaReuse`。已保存的前景文字、表格和字幕重新合成。只有静态底图的首稿需要首次制作媒体。完整场景库无需补画时可直接读取，遇到损坏请恢复原场景库。不要从不可信的第三方导入文件。
+
+改动完成后核对时间轴、数字和结论。需要先审查刷新稿或重新写讲稿时，请单独执行下一节的 `refresh`。同一份保存稿、相同的场景与渲染环境重复刷新时保留图片的原始时间。讲稿依然绑定 PPTX 文件摘要，跨设备或重新另存后摘要可能改变。
+
 ### 改表后重画图形
 
 仅修改标题或正文可以直接排练。改动静态稿原生表中的数据时，先用 `refresh` 重新绘制图表。下面的命令使用实际另存后的 PPTX 和匹配的场景库，输出到独立目录。

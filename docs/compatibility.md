@@ -53,6 +53,22 @@
 
 按播放继续。演示稿中只有媒体与当前版面匹配的场景才启用相应控制。MP4 和 PPTX 均不包含这些网页操作按钮。交互版按页载入视频，浏览器仍需在内存中保存整个 HTML。低内存设备优先选 720p MP4。
 
+## 0.7.0 保存后再制作
+
+[改稿练习包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-edit-kit.zip)包括原版、改过表格但还没有重画的中间稿、更新后的静态稿、放映版和两套配套场景。浏览器可以离线查看[制片前检查单](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-inspection.html)和[同一时刻的两版画面](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-changes.html)。练习材料是虚构案例。制作步骤见[检查手改稿](word-story.md#检查手改稿)。
+
+| 环节 | 本轮实际检查 |
+| --- | --- |
+| Windows WPS 另存 | 在独立副本修改星链第 6 页标题，另将夜读封面和 4 处表格数据改写。保存后重新打开核对。星链匹配 12 页，夜读命中 3 张需重画的图表 |
+| 跨平台检查 | 同一份 WPS 夜读稿在 macOS 和 Windows 得到相同的检查数据。`--baseline` 可以排除之前已改过的标题。单独检查无需安装办公软件或 FFmpeg |
+| 再次制作 | macOS 生成影片版，Windows 生成循环动图版。沿用第 1、2、4、7 页背景，第 3、5、6 页重画。两端 7 页静态、原生和连续版均用 GenOffice 渲染，并对副本做编辑、保存和读回测试。原生版保留三张静态表格 |
+| 制作时间 | 这台 Mac 同一份 WPS 改稿的单次对照，原两步共 251 秒，`animate --refresh --mode video --mobile` 用时 194 秒。耗时取决于缓存、素材、设备及改动范围 |
+| 讲稿复用 | 同一台 Mac 分步和一次执行刷新，新的静态 PPTX 字节相同，第二次成功使用第一份讲稿。不同设备不保证生成相同字节 |
+
+**对照页的播放统计**　同一台 Mac 播放练习包中的 60 秒对照，Chrome 159 记录 1,440 个时间点，报告掉帧为 0。Playwright WebKit 27.2 在一次单独播放中也回调了 1,440 个不同时间点，但浏览器质量接口报告掉帧 499。移除控制界面直接播放同一视频时仍报告 497 次。两种读数不能换算为实际屏幕上的丢帧数。使用 `proof:revisions --play-only` 可单测连播，查看 `frameWarnings` 并在目标设备试放。
+
+以上为保存、生成与检查结果。Windows 的 WPS 测试在非交互会话内完成，不包含全屏放映。浏览器小窗口和触控模拟不能代替 iOS、Android 或投影设备现场验收。
+
 ## 0.6.0 整页影片与改稿对照
 
 [下载放映室](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-studio.zip)，完整解压。用浏览器打开 `放映室/index.html`，点选「卫星交接」或「换场十分钟」。直接放映请用 `放映/` 下的 PPTX。已有的动图和原生动画输出仍保留。新生成的整页影片稿在匹配页只安排视频播放，避开影片下面的重复文字动画。入场效果已经合成在短片中。编辑时请使用另存的 `static.pptx`。
@@ -127,7 +143,7 @@
 
 ## 验收边界
 
-在完整源码目录运行 `npm run proof:player -- "成品/player.html" --engine chrome --play-through` 可用已安装的 Chrome 复查。排练页使用 `npm run proof:rehearsal -- "成品/rehearsal.html" --page 2`，同目录保留 `talk.json`。详见[播放器实测指南](https://github.com/zcx-666666-zcx/llm-pptx/blob/v0.6.0/CONTRIBUTING.md#实测播放器)。精简技能包不安装浏览器测试依赖。
+在完整源码目录运行 `npm run proof:player -- "成品/player.html" --engine chrome --play-through` 可用已安装的 Chrome 复查。排练页使用 `npm run proof:rehearsal -- "成品/rehearsal.html" --page 2`，同目录保留 `talk.json`。详见[播放器实测指南](https://github.com/zcx-666666-zcx/llm-pptx/blob/v0.7.0/CONTRIBUTING.md#实测播放器)。精简技能包不安装浏览器测试依赖。
 
 源码中的单元测试覆盖文档提取、对象指纹、数据匹配、媒体结构、编辑保护与放映控制。运行 `npm run check` 检查仓库。分发的精简技能包只带运行命令。对每份成品另看渲染总览、各页截图、`readability.json`、`render-comparison.json` 和循环动图抽检。像素检测能够提示缺字和低对比度的风险，不能替代人工检查。
 

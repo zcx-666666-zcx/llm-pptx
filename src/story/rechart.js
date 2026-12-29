@@ -6,7 +6,7 @@ import {chartChoices,chartSeries,comparisonMatches,mismatchedRows} from './compa
 import {sha256} from './document.js';
 import {two} from './run.js';
 
-const compact=value=>value.normalize('NFKC').replace(/\s+/gu,'');
+const compact=value=>value.normalize('NFC').trim().replace(/\s+/gu,' ');
 const same=isDeepStrictEqual;
 const quantity=t=>[...t.normalize('NFKC').matchAll(/\d{1,2}\s*:\s*\d\d|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/gu)].map(([v])=>
   v.includes(':')?'t'+v.split(':').map(Number).join(':'):'n'+Number(v.replaceAll(',','')));
@@ -104,7 +104,11 @@ export async function replacePosters(bytes,changes,dir,scenes) {
     if(count!==1)throw Error('无法唯一确认图表底图的引用');
     const replacement=await readFile(path.join(dir,two(record.page)+'.jpg'));
     if(sha256(replacement)!==scenes[record.page-1]?.sha256)throw Error('刷新后的图表摘要异常');
-    zip.file(part,replacement);
+    // Keep ZIP metadata stable so another identical refresh can reuse a
+    // reviewed talk.json without weakening the saved-file fingerprint.
+    const original=zip.file(part);
+    zip.file(part,replacement,{date:original.date,comment:original.comment,createFolders:false,
+      unixPermissions:original.unixPermissions,dosPermissions:original.dosPermissions});
   }
   return zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:5}});
 }

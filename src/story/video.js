@@ -1,8 +1,9 @@
 import path from 'node:path';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { isDeepStrictEqual } from 'node:util';
+import { lstat, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { sha256 } from './document.js';
 import { two, writeJSON } from './run.js';
-import { encodeLoop } from './loops.js';
+import { encodeLoop, readLoop } from './loops.js';
 import { driveFor, driveNames } from './mechanics.js';
 import { literalCount } from './direction.js';
 import { posterSource } from './posters.js';
@@ -79,10 +80,62 @@ export function frameBudget(available, remaining) {
   return Math.min(12*MiB,Math.floor(available * portion));
 }
 
-export async function createFrames(run, pages, sceneProvider, { video = false, loops = false, profile, budget, posters } = {}) {
+// Only copy background media, never a composed frame containing yesterday's
+// titles and tables. restoreRecipe supplies a directory solely for a bound
+// index. The caller also verifies the poster with the current renderer.
+async function carryBackground(run, source, dir, previous, record, kind, allowance) {
+  const item=previous[kind];
+  if (!item) return;
+  const movie=kind==='clip', ext=movie?'mp4':'gif';
+  if (!movie && item.bytes>allowance) return;
+  const name=two(record.page)+'.'+ext;
+  let bytes;
+  try {
+    if (item.file!==name || item.durationMs!==record.duration*1000 ||
+        !Number.isInteger(item.fps) || item.frames!==record.duration*item.fps ||
+        !Number.isSafeInteger(item.bytes) || item.bytes<=0 ||
+        !/^[a-f0-9]{64}$/.test(item.sha256) ||
+        !(await lstat(path.join(source,name))).isFile()) throw Error('invalid media');
+    if (movie) {
+      if (item.fps!==24 || item.codec!=='h264' || item.pixelFormat!=='yuv420p' ||
+          item.audio!==false || item.width!==record.width || item.height!==record.height ||
+          !(item.distinctSourceSamples>=3)) throw Error('invalid clip');
+      bytes=await readClip(source,previous);
+      if (bytes.toString('ascii',4,8)!=='ftyp') throw Error('invalid MP4');
+    } else {
+      if (item.fps<8 || item.fps>30) throw Error('invalid loop');
+      bytes=await readLoop(source,previous);
+    }
+  } catch {
+    run.state.warnings.push('第 '+record.page+' 页原背景 '+ext.toUpperCase()+' 不完整或校验失败，未沿用。制作时按需重绘。');
+    return;
+  }
+  // Permission or disk errors during the new write are real build errors.
+  await writeFile(path.join(dir,name),bytes,{flag:'wx',mode:0o600});
+  run.state.mediaReuse[movie?'clips':'loops'].push(record.page);
+  return structuredClone(item);
+}
+
+async function reuseBackgrounds(run,dir,posters,previous,record,formats,limit) {
+  if (!posters?.from || !previous || !formats.length) return;
+  const {clip,loop,...identity}=previous;
+  if (!isDeepStrictEqual(identity,record)) return;
+  for(const kind of formats){
+    const copied=await carryBackground(run,posters.from,dir,previous,record,kind,limit);
+    if (copied) record[kind]=copied;
+  }
+}
+
+export async function createFrames(run, pages, sceneProvider, {
+  video = false, loops = false, profile, budget, posters, retainMedia = false
+} = {}) {
   const directory = path.join(run.dir, 'scenes');
   await mkdir(directory);
   const list = [];
+  const formats=[];
+  if (retainMedia || video) formats.push('clip');
+  if (retainMedia || loops) formats.push('loop');
+  if (posters?.from && formats.length) run.state.mediaReuse={clips:[],loops:[]};
   for (const page of pages) {
     const id = two(page.id);
     const paint = await sceneProvider(page);
@@ -113,26 +166,30 @@ export async function createFrames(run, pages, sceneProvider, { video = false, l
       ...(page.series ? {series:page.series} : {}),
       ...(count ? {countLabel: String(count.amount)+(count.more?'+':'')+count.unit} : {}),
       picture: id + '.jpg', sha256: digest, width: scene.width, height: scene.height, duration: page.duration ?? 8 };
-    if (video) {
+    const maxBytes=loops && budget!==undefined ? frameBudget(budget,pages.slice(list.length)) : 12*MiB;
+    await reuseBackgrounds(run,directory,posters,previous,record,formats,maxBytes);
+    if (video && !record.clip) {
       const movie = id + '.mp4';
       const meta = await encodeScene(run.exec, path.join(directory, movie), paint, { duration: record.duration, offset });
       record.clip = { ...meta, file: movie };
     }
-    if (loops) {
-      const allowance = budget === undefined ? {} : {maxBytes:frameBudget(budget,pages.slice(list.length))};
+    if (loops && !record.loop) {
       record.loop = await encodeLoop(run.exec, directory, { ...page, phase: offset, duration: record.duration },
-        paint, {...profile?.(page),...allowance});
-      if (budget !== undefined) budget -= record.loop.bytes;
+        paint, {...profile?.(page),maxBytes});
       if (record.loop.attempts.length>1) {
         const { box, fps }=record.loop;
         run.state.warnings.push(`第 ${page.id} 页动图已按容量调整为 ${box.w}×${box.h}、${fps} 帧/秒，静态稿和视频不受影响`);
       }
     }
+    if (loops && budget!==undefined) budget-=record.loop.bytes;
     list.push(record);
     await writeJSON(path.join(directory, 'index.json'), { version: 1, scenes: list });
     run.state.scenesCompleted = list.length;
     await run.log();
-    const media = [record.clip, record.loop].filter(Boolean).map(item => item.file + ' ' + (item.bytes / 1048576).toFixed(2) + ' MiB');
+    const media = ['clip','loop'].filter(key=>record[key]).map(key=>{
+      const item=record[key],reused=run.state.mediaReuse?.[key+'s'].includes(page.id);
+      return (reused?'沿用 ':'')+item.file+' '+(item.bytes/1048576).toFixed(2)+' MiB';
+    });
     process.stderr.write(`${id}  ${record.scene}  ${media.join('  ') || 'poster'}\n`);
   }
   return directory;

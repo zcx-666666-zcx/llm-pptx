@@ -28,13 +28,16 @@ test('poster refresh never edits a shared image, a second use of the same id, or
   const bytes=new JSZip(),rel=`<Relationships xmlns="${NS.rel}"><Relationship Id="rId1" Target="../media/p1.jpg" Type="${NS.r}/image"/></Relationships>`;
   const slide=n=>`<p:sld xmlns:p="${NS.p}" xmlns:a="${NS.a}" xmlns:r="${NS.r}">${'<a:blip r:embed="rId1"/>'.repeat(n)}</p:sld>`;
   const note='ppt/notesSlides/notesSlide1.xml';
-  bytes.file(part,'original').file(file,slide(1)).file(note,'<notes/>').file('ppt/slides/_rels/slide1.xml.rels',rel);
+  const oldTime=new Date('2024-03-17T04:05:06Z');
+  bytes.file(part,'original',{date:oldTime,createFolders:false}).file(file,slide(1)).file(note,'<notes/>').file('ppt/slides/_rels/slide1.xml.rels',rel);
   const record={page:1,sha256:sha256('original')};
   const change=async()=>replacePosters(await bytes.generateAsync({type:'nodebuffer'}),
     [{part,file,record}],dir,[{sha256:sha256('replacement')}]);
   await writeFile(path.join(dir,'01.jpg'),'replacement');
   const after=await loadPackage(await change());
   assert.equal(await after.file(part).async('string'),'replacement');
+  assert.equal(after.file(part).date.toISOString(),oldTime.toISOString());
+  assert(!after.files['ppt/media/']);
   assert.equal(await after.file(note).async('string'),'<notes/>');
   assert.equal(await after.file(file).async('string'),slide(1));
   bytes.file(file,slide(2));await assert.rejects(change(),/重复引用/);
@@ -269,4 +272,40 @@ test('workplace, science and energy diagrams need evidence, including negation',
    assert.equal(new Set(images).size,3,name);assert.equal(shot(0.49),images[1]);
  }
  assert.equal(pickMotion(base,'月度电价构成，水循环一词只是标题。').kind,'photo');
+});
+
+test('chart legends must retain the actual metric and unit symbols of the table',async()=>{
+  const {chartText}=await import('../src/story/rechart.js');
+  const rows=table('楼层','面积 (m²)',['首层','二层','三层'],[23,41,52]);
+  const series=comparisonSeries(rows);
+  assert(series);
+  const legends=text=>chartText('bars',series,rows,[{type:'sp',text}]);
+  assert.deepEqual(legends('面积   (m²)'),[]);
+  assert.throws(()=>legends('面积 (m2)'),/图例/);
+});
+
+test('inspection separates real numeric updates from unresolved legends, duplicate images and animation protection',async()=>{
+  const {editPlan}=await import('../src/story/edits.js');
+  const record={...tablePage(chairs),page:1};
+  const rows=structuredClone(chairs);rows[1][2]='24';
+  const changedTable={part:'ppt/media/1.jpg',record,rows,box:comparisonLayout(rows.length-1,'paired').table};
+  const matches=[{page:1,changedTable},{page:2,preserved:'已有动画'}];
+  const size={width:1280,height:720};
+  const objects=rows[0].slice(1).map(text=>({type:'sp',text}));
+  const plan={size,slides:[{number:1,objects},{number:2,objects:[]}]};
+  const recipe={pages:[{id:1,scene:record.scene,series:record.series}]};
+  const check=()=>editPlan(plan,matches,recipe);
+  const report=check();
+  assert.equal(report.next,'refresh');
+  assert.equal(report.counts.cells,1);
+  assert.equal(report.pages[0].cells[0].to,'24');
+  assert.equal(report.pages[1].state,'animated');
+  assert.equal(report.continuous,false);
+  assert.equal(editPlan(plan,matches).next,'review');
+  rows[1][0]='修改行名';
+  assert.equal(check().next,'review');
+  rows[1][0]=chairs[1][0];
+  matches[1]={page:2,changedTable};
+  plan.slides[1].objects=objects;
+  assert.deepEqual(check().pages.map(p=>p.state),['review','review']);
 });

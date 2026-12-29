@@ -595,3 +595,222 @@ test('an unmodified review retains a full-length Word cover and never silently d
   assert.equal(result.pages[1].variant,'table');
   assert.ok(result.warnings.some(w => w.includes('指定配图') && w.includes('第 2 页')));
 });
+
+async function mediaFixture(t) {
+  const {createFrames} = await import('../src/story/video.js');
+  const {bindRecipe} = await import('../src/story/posters.js');
+  const dir = await temp(t);
+  const run = async () => ({
+    dir: await mkdtemp(path.join(dir, 'edition-')),
+    state:{warnings:[]}, log:async()=>{},
+    exec: async exe => { throw Error('unexpected '+exe); }
+  });
+  const page={id:1,scene:'word-plate',variant:'plate',duration:2,phase:0};
+  const paint=async () => {
+    const c=createCanvas(1920,1080);
+    c.getContext('2d').fillRect(0,0,520,324);
+    return ()=>c;
+  };
+  const original=await createFrames(await run(),[page],paint);
+  const index=JSON.parse(await readFile(path.join(original,'index.json')));
+  const prior=index.scenes[0];
+  prior.loop=await syntheticLoop(original);
+  // Fixture for the bound byte-copy path. Playback is exercised separately
+  // with a real encoder and a fresh ffprobe read.
+  const bytes=Buffer.from('0000ftypisom-test-payload');
+  await writeFile(path.join(original,'01.mp4'),bytes);
+  prior.clip={bytes:bytes.length,sha256:sha256(bytes),file:'01.mp4',fps:24,frames:48,
+    width:1920,height:1080,durationMs:2000,codec:'h264',audio:false,pixelFormat:'yuv420p',distinctSourceSamples:9};
+  const recipe={version:1,sample:false,pages:[page],art:{}};
+  const posters=async (changed=[],bound=true)=>{
+    await writeFile(path.join(original,'index.json'),JSON.stringify(index));
+    if(bound)await bindRecipe(original,recipe);
+    const {restoreRecipe}=await import('../src/story/workflow.js');
+    await writeFile(path.join(original,'recipe.json'),JSON.stringify(recipe));
+    const restored=await restoreRecipe(original, JSON.parse(await readFile(path.join(original,'index.json'))));
+    assert.equal(typeof restored.posters.verify,'function');
+    return {...restored.posters,changed:new Set(changed)};
+  };
+  const build=async (options={},params={})=>{
+    const job=await run();
+    const folder=await createFrames(job,[{...page,...params}],paint,{retainMedia:true,posters:await posters(),...options});
+    const record=JSON.parse(await readFile(path.join(folder,'index.json'))).scenes[0];
+    return {record,folder,state:job.state};
+  };
+  return {build,posters,prior,original,bytes};
+}
+
+test('refresh carries matching background files into a self-contained scene library without any encoder', async t => {
+  const {build,prior,original,bytes}=await mediaFixture(t);
+  const {record,folder,state}=await build();
+  assert.deepEqual(record,prior);
+  assert.deepEqual(state.mediaReuse.clips,[1]);
+  assert.deepEqual(state.mediaReuse.loops,[1]);
+  assert.deepEqual(state.warnings,[]);
+  assert.deepEqual(await readFile(path.join(folder,'01.mp4')),bytes);
+  await writeFile(path.join(original,'01.mp4'),'later');
+  assert.deepEqual(await readFile(path.join(folder,'01.mp4')),bytes);
+  assert.deepEqual(await readLoop(folder,record),await readLoop(original,prior));
+});
+
+test('refresh never carries changed, unbound, mistimed, misnamed or damaged media into new scenes', async t => {
+  const {build,posters,prior,original}=await mediaFixture(t);
+  for (const {record} of [
+    await build({posters:await posters([1])}),
+    await build({posters:await posters([],false)}),
+    await build({},{duration:3})
+  ]) {
+    assert.equal(record.clip,undefined);
+    assert.equal(record.loop,undefined);
+  }
+  prior.clip.file='02.mp4';
+  await writeFile(path.join(original,'02.mp4'),await readFile(path.join(original,'01.mp4')));
+  prior.loop.file='../01.gif';
+  const names=await build();
+  assert(!names.record.clip&&!names.record.loop);
+  assert(names.state.warnings.length>=1);
+  prior.clip.file='01.mp4';prior.loop.file='01.gif';
+  prior.clip.frames=49;
+  const frame=await build();
+  assert(!frame.record.clip && frame.record.loop);
+  prior.clip.frames=48;
+  await writeFile(path.join(original,'01.mp4'),Buffer.alloc(prior.clip.bytes));
+  await writeFile(path.join(original,'01.gif'),Buffer.alloc(prior.loop.bytes));
+  const damaged=await build();
+  assert(!damaged.record.clip&&!damaged.record.loop);
+  assert(damaged.state.warnings.some(w=>String(w).includes('第 1 页')));
+});
+
+test('incremental frame generation observes the new GIF budget and can reuse only the requested format',async t=>{
+  const {build,prior}=await mediaFixture(t);
+  const result=await build({loops:true,budget:prior.loop.bytes,retainMedia:false});
+  assert.deepEqual(result.record.loop,prior.loop);
+  assert.equal(result.record.clip,undefined);
+  await assert.rejects(build({loops:true,budget:prior.loop.bytes-1,retainMedia:false}),/unexpected ffmpeg/);
+});
+
+
+test('saved-deck inspection follows slide identity after reordering without exposing hidden slide text',async t=>{
+  const {inspectEdits,writeInspection} = await import('../src/story/edits.js');
+  const {bytes,library}=await sampleDeck(3);
+  library.version=1;
+  const zip=await loadPackage(bytes);
+  const pres=await readXml(zip,'ppt/presentation.xml');
+  const [a,b]=descendants(pres,NS.p,'sldId');
+  a.parentNode.insertBefore(b,a);
+  zip.file('ppt/presentation.xml',serialize(pres));
+  const [first,second,last]=await slideFiles(zip);
+  const title='现场修订</script>$&<img src=x>';
+  for(const [file,name]of [[first,title],[last,'隐藏客户名字']]){
+    const s=await readXml(zip,file);
+    descendants(s,NS.a,'t')[0].textContent=name;
+    if(file===last)s.documentElement.setAttribute('show','0');
+    zip.file(file,serialize(s));
+  }
+  const saved=await packageBytes(zip);
+  const dir=await temp(t);
+  const recipe={version:1,art:{},pages:library.scenes.map(s=>({id:s.page,scene:s.scene,title:'标题'+(s.page-1)}))};
+  const report=await inspectEdits(saved,library,recipe);
+  const oldRecipe=structuredClone(recipe);
+  oldRecipe.pages[1].title='分镜阶段早期标题';
+  const exact=await inspectEdits(saved,library,oldRecipe,bytes);
+  assert.equal(exact.baselineSha256,sha256(bytes));
+  assert.equal(exact.pages[0].previousTitle,'标题1');
+  assert.equal(exact.pages[0].baselinePage,2);
+  assert.equal(exact.counts.titles,1);
+  assert.equal(exact.counts.texts,0);
+  assert(!JSON.stringify(exact).includes('隐藏客户名字'));
+  assert.deepEqual(report.pages.map(p=>p.state),['matched','matched','hidden']);
+  assert.equal(report.pages[0].sourcePage,2);
+  assert.equal(report.pages[0].previousTitle,'标题1');
+  assert.equal(report.pages[0].label,title);
+  assert.equal(report.counts.titles,1);
+  assert.equal(report.next,'animate');
+  assert.equal(report.sha256,sha256(saved));
+  assert(!JSON.stringify(report).includes('隐藏客户名字'));
+  const {html,json}=await writeInspection(dir,report);
+  const code=await readFile(html,'utf8');
+  assert.match(code,/现场修订&lt;\/script&gt;\$&amp;&lt;img/);
+  assert(!code.includes('隐藏客户名字')&&!code.includes('<script')&&!code.includes('<img'));
+  assert.deepEqual(JSON.parse(await readFile(json,'utf8')),report);
+  await assert.rejects(writeInspection(dir,report),{code:'EEXIST'});
+  const orig=await readXml(zip,second);
+  descendants(orig,NS.a,'t')[1].textContent='修改说明 <em>更新</em>';
+  zip.file(second,serialize(orig));
+  const textEdit=await inspectEdits(await packageBytes(zip),library,recipe,bytes);
+  assert.equal(textEdit.counts.texts,1);
+  assert.equal(textEdit.pages[1].text.after,'修改说明 <em>更新</em>');
+  assert.equal(textEdit.pages[1].text.before,'介绍0');
+  const tr=descendants(orig,NS.a,'off').find(e=>e.getAttribute('x')==='0'&&e.parentNode.localName==='xfrm'&&e.parentNode.parentNode.localName==='spPr');
+  tr.setAttribute('x','22000');
+  zip.file(second,serialize(orig));
+  const altered=await inspectEdits(await packageBytes(zip),library,recipe);
+  assert.equal(altered.pages[1].state,'review');
+  assert.equal(altered.next,'review');
+  assert.match(altered.pages[1].reason,/底图/);
+  await assert.rejects(inspectEdits(saved,{...library,recipeSha256:'a'.repeat(64)},recipe),/配方/);
+});
+
+test('inspection distinguishes words and exponents while ignoring extra spaces and line breaks',async()=>{
+  const {inspectEdits}=await import('../src/story/edits.js');
+  const {bytes,library}=await sampleDeck(3);
+  library.version=1;
+  async function retitle(names) {
+    const zip=await loadPackage(bytes);
+    for(const [i,file] of (await slideFiles(zip)).entries()){
+      const page=await readXml(zip,file);
+      descendants(page,NS.a,'t')[0].textContent=names[i];
+      zip.file(file,serialize(page));
+    }
+    return packageBytes(zip);
+  }
+  const baseline=await retitle(['A part','Area in m²','City    lights']);
+  const saved=await retitle(['Apart','Area in m2','City lights']);
+  const report=await inspectEdits(saved,library,undefined,baseline);
+  assert.equal(report.counts.titles,2);
+  assert.deepEqual(report.pages.map(p=>p.previousTitle),['A part','Area in m²',undefined]);
+});
+
+test('inspect CLI reads a saved presentation without Office, FFmpeg or a live model',async t=>{
+  const dir=await temp(t),input=path.join(dir,'已 保存.pptx');
+  const {library,bytes}=await sampleDeck();
+  await writeFile(input,bytes);await writeFile(path.join(dir,'index.json'),JSON.stringify({...library,version:1}));
+  const cmd=['scripts/word-story.mjs','inspect',input,'--output',dir];
+  const call=(...args)=>runOwnedProcess(process.execPath,[...cmd,...args],{env:{...process.env,GENOFFICE_CLI:'no-office',PATH:''}});
+  const result=JSON.parse((await call('--scenes',dir)).stdout);
+  assert.equal(result.next,'animate');
+  const compared=JSON.parse((await call('--scenes',dir,'--baseline',input)).stdout);
+  assert.equal(compared.baselineSha256,sha256(bytes));
+  assert.equal(result.counts.matched,2);
+  assert((await readFile(input)).equals(bytes));
+  assert.match(await readFile(result.html,'utf8'),/标题0/);
+  await assert.rejects(call(),error=>/scenes/.test(error.stderr));
+  await assert.rejects(call('--refresh'),error=>/inspect/.test(error.stderr));
+  await assert.rejects(runOwnedProcess(process.execPath,['scripts/word-story.mjs','animate',input,'--refresh','--output',dir]),
+    error=>/scenes/.test(error.stderr));
+});
+
+
+test('animate --refresh records unbound images for review before rendering and leaves both files intact',async t=>{
+  const {animateWorkflow}=await import('../src/story/workflow.js');
+  const {readdir}=await import('node:fs/promises');
+  const dir=await temp(t),input=path.join(dir,'changed.pptx'),original=path.join(dir,'original.pptx');
+  const {bytes,library}=await sampleDeck(2);
+  library.version=1;
+  await writeFile(original,bytes);
+  const zip=await loadPackage(bytes),file=(await slideFiles(zip))[1];
+  const slide=await readXml(zip,file);
+  const crop=descendants(slide,NS.a,'off').find(e=>e.parentNode.parentNode.localName==='spPr');
+  crop.setAttribute('y','48000');zip.file(file,serialize(slide));
+  const edited=await packageBytes(zip);
+  await writeFile(input,edited);
+  await writeFile(path.join(dir,'index.json'),JSON.stringify(library));
+  await assert.rejects(animateWorkflow(input,{scenes:dir,refresh:true,baseline:original,output:dir,mode:'video'}),/第 2 页.*inspection/);
+  const run=path.join(dir,(await readdir(dir)).find(f=>f.startsWith('motion-')));
+  const report=JSON.parse(await readFile(path.join(run,'inspection.json')));
+  assert.deepEqual(report.pages.map(p=>p.state),['matched','review']);
+  assert.equal(report.next,'review');
+  assert.equal(JSON.parse(await readFile(path.join(run,'run-manifest.json'))).processes.length,0);
+  assert.deepEqual(await readFile(input),edited);
+  assert.deepEqual(await readFile(original),bytes);
+});

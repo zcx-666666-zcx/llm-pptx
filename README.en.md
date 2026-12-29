@@ -1,6 +1,6 @@
 # llm-pptx
 
-[中文说明](README.md) · [Download the skill](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-skill.zip) · [One-minute reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4) · [Portrait reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4) · [Release files and checksums](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.6.0)
+[中文说明](README.md) · [Download the skill](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-skill.zip) · [One-minute reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4) · [Portrait reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4) · [Release files and checksums](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.7.0)
 
 Start with a Word document. Review an editable slide deck and save your changes. Then animate a signal as it moves between satellites, turn the small gear by hand, or point to the exact order count behind a change in a graph.
 
@@ -86,6 +86,19 @@ npm run story -- animate "edited.pptx" --scenes "out/your-run/scenes" --captions
 `story.pptx` combines native object timing with looping GIF layers. `animated.pptx` uses native animation only. Page advancement is manual. Use slideshow mode. The silent horizontal videos and offline players come in 1080p and 720p. Portrait video is 720×1280 with captions burned in. When the horizontal preview fits within 32 MiB, the new rehearsal page embeds a copy for synchronized editing. You can adjust captions against the video, save them and repeat the last command. Existing presentations without scene files can use `animate "deck.pptx" --mode native`. Complex objects, hidden slides and existing animations are preserved by default. Rendered illustrations are raster layers. Update the source data and regenerate when chart values change.
 
 To use automatic captions, omit `--captions "talk.json"`. To keep only local presentation files, replace `--audience --credits "credits.md"` with `--mobile`. The optional `audience.zip` includes the mobile web player, small video, subtitles, instructions, license, checksums and selected credits. It also includes portrait video when requested. It excludes the source documents and speaker notes. Review the visible content before sharing. The command creates a ZIP locally.
+
+## Resume after a manual edit
+
+[Download the exercise](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-edit-kit.zip) and open `夜读改稿/index.html` after extracting it. [View the inspection](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-inspection.html) or [play both versions together](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-changes.html). The title and four cells changed across the cover, seating plan, schedule and simulated visitor counts. The new chart gives people five more minutes to choose a book.
+
+Place the extracted `夜读改稿` directory in your installed project. Run the first command and check the returned `html`. Run the second to build a new deck and videos.
+
+```bash
+npm run story -- inspect "夜读改稿/edited.pptx" --baseline "夜读改稿/before.pptx" --scenes "夜读改稿/scenes" --output "交付"
+npm run story -- animate "夜读改稿/edited.pptx" --baseline "夜读改稿/before.pptx" --scenes "夜读改稿/scenes" --refresh --mode video --mobile --output "交付"
+```
+
+Inspection works locally without an Office suite, FFmpeg or a model. It compares visible title and text excerpts against the previous static deck. Table values come from the matching scene library. Creating the slideshow requires GenOffice, FFmpeg and ffprobe. `edited.pptx` is an intermediate file with old graphics. For further edits, use a copy of `static.pptx` with `updated-scenes`. Present `story.pptx`.
 
 ## Revise the reading room proposal
 

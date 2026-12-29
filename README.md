@@ -1,6 +1,6 @@
 # llm-pptx · 从 Word 到动态演示
 
-[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-skill.zip)　·　[看一分钟横屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4)　·　[看竖屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
+[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-skill.zip)　·　[看一分钟横屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4)　·　[看竖屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
 
 给一份 Word，先得到可以自己改字、换图的 PowerPoint。定稿后，让动画解释画面里的变化。讲齿轮时，观察小轮转一圈，大轮转了多少。讲星链时，跟着一张海上拍的照片，看信号如何从一颗卫星交给下一颗。
 
@@ -55,6 +55,26 @@
 
 ![机械传动示例，依次演示外啮合齿轮、开口带传动、齿轮齿条和曲柄滑块，取自导出影片](docs/demo/mechanics.gif)
 
+## 从一份已经改过的 PPTX 接着做
+
+[下载改稿练习包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-edit-kit.zip)，解压后打开 `夜读改稿/index.html`。可以直接看[制片前的检查单](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-inspection.html)或[两版同步播放](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-changes.html)。这个例子换了封面标题，还调整了座位、日程和模拟客流。第 5 页的两个时间一起改成 18:35，动画的交接点也跟着移动。
+
+想亲手试一次，把解压后的 `夜读改稿` 放到装好依赖的项目目录中。先运行第一条，打开返回的 `html` 核对。再运行第二条，生成独立的新静态稿、放映 PPTX 和互动影片。
+
+```bash
+npm run story -- inspect "夜读改稿/edited.pptx" --baseline "夜读改稿/before.pptx" --scenes "夜读改稿/scenes" --output "交付"
+npm run story -- animate "夜读改稿/edited.pptx" --baseline "夜读改稿/before.pptx" --scenes "夜读改稿/scenes" --refresh --mode video --mobile --output "交付"
+```
+
+第一条只读取本地文件，无需启动 Office。第二条需要 GenOffice、FFmpeg 和 ffprobe。`edited.pptx` 是练习用的中间稿，原表已改，背景图仍旧。放映时使用 `story.pptx`。继续修改成品时将 `static.pptx` 另存，再配合 `updated-scenes` 使用。[检查范围与限制](docs/word-story.md#检查手改稿)
+
+<details>
+<summary>查看更新前的检查单</summary>
+
+![封面改题、第 3 页座位增加两席、两处时间延后五分钟、第 6 页人数调整](docs/demo/inspection.jpg)
+
+</details>
+
 ## 试一次改表和再生成
 
 解压夜读完整示例，把 `static.pptx` 另存为 `修改稿.pptx`。把第 3 页“共读长桌”的改造后座位数从 12 改为 14，保存并关闭。在已安装依赖的项目目录运行下方命令，按实际位置替换路径。
@@ -79,7 +99,7 @@ npm run story -- showcase "第一讲/audience.zip" "第二讲/audience.zip" --ti
 
 使用 [Node.js](https://nodejs.org/) 22.16 或更新版本。制作可编辑稿需要 [GenOffice 及其 CLI](https://github.com/genspark-ai/genoffice/releases)。要导出动态媒体，另装含 libx264 的 [FFmpeg 与 ffprobe](https://ffmpeg.org/download.html)。只提取文稿、校对分镜时，安装 Node.js 和项目依赖即可。
 
-**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
+**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
 
 **作为命令行工具使用**　解压到任意工作目录，或克隆仓库。进入含 `package.json` 的目录，运行下面的命令。Windows PowerShell 如限制脚本运行，使用 `npm.cmd` 代替 `npm`。
 
@@ -143,6 +163,6 @@ npm run story -- animate "微调后.pptx" --scenes "交付/本次目录/scenes" 
 
 ## 参与与许可
 
-[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.6.0)
+[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.7.0)
 
 原创部分采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。第 2 条排除 Anthropic 及条款定义的相关主体，第 2(c) 条说明独立用户为自身目的选择工具的范围。该限制与 [OSI 开源定义第 5 条](https://opensource.org/osd)不相符，本项目按**源码公开（source-available）**分发。第三方库、模板与图片遵循[各自的许可和署名](THIRD_PARTY_NOTICES.md)。
