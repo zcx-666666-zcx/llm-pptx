@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,writeFile,readFile,mkdir,stat,symlink} from 'node:fs/promises';
+import {mkdtemp,writeFile,readFile,mkdir,stat,symlink,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -105,4 +105,50 @@ test('cleanup distinguishes qualified paths in another run manifest with the sam
  await writeFile(path.join(other,'run-manifest.json'),JSON.stringify({status:'success',outputs:['temp.bin'],inputs:{original:path.join(other,'temp.bin')}}));
  const report=await cleanup.reviewCleanup({root,apply:true,isOpen:async()=>false});assert.equal(report.removedBytes,7);await stat(path.join(other,'temp.bin'));
  const {rm}=await import('node:fs/promises');await rm(root,{recursive:true});
+});
+
+test('cleanup resolves native separators but protects cross-run references and ambiguous notes',async t=>{
+ const {root,dir}=await fixture();
+ t.after(()=>rm(root,{recursive:true,force:true}));
+ const other=path.join(root,'another-run');
+ await mkdir(other);
+ const target=path.join(dir,'temp.bin');
+ await mkdir(path.join(other,'staging'));
+ await writeFile(path.join(other,'staging','temp.bin'),'other copy');
+ const assess=async manifest=>{
+  await writeFile(path.join(other,'run-manifest.json'),manifest);
+  const report=await cleanup.reviewCleanup({root,isOpen:async()=>false});
+  return report.candidates[0];
+ };
+ const local=JSON.stringify({inputs:[path.join('staging','temp.bin')]});
+ assert.equal((await assess(local)).eligible,true);
+ const references=[
+  JSON.stringify({inputs:[target]}),
+  JSON.stringify({inputs:[path.relative(other,target)]}),
+  JSON.stringify({inputs:['../run/temp.bin']}),
+  JSON.stringify({hashes:{[target]:'recorded'}}),
+  JSON.stringify({notes:'Verify temp.bin before publishing'}),
+  JSON.stringify({inputs:['../unknown/temp.bin']}),
+  '{"inputs":["../run/\\u0074emp.bin"]}'
+ ];
+ if(process.platform==='win32'||process.platform==='darwin'){
+  references.push(JSON.stringify({inputs:[target.toUpperCase()]}));
+ }
+ for(const manifest of references){
+  const candidate=await assess(manifest);
+  assert.equal(candidate.eligible,false,manifest);
+  assert.match(candidate.reason,/引用/);
+ }
+ assert.equal(await readFile(target,'utf8'),'derived');
+});
+
+test('cleanup retains a declared output with different casing on Windows and macOS',
+ {skip:!['darwin','win32'].includes(process.platform)},async t=>{
+ const {root,dir,manifest}=await fixture();
+ t.after(()=>rm(root,{recursive:true,force:true}));
+ manifest.outputs=['TEMP.BIN'];
+ await writeFile(path.join(dir,'run-manifest.json'),JSON.stringify(manifest));
+ const report=await cleanup.reviewCleanup({root,isOpen:async()=>false});
+ assert.equal(report.candidates[0].eligible,false);
+ assert.match(report.candidates[0].reason,/交付/);
 });
