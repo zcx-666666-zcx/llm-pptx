@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Exercise the exported file in a real, offline browser. Use only with a
 // trusted local player.html produced by this project. No runner in the ZIP.
+import {observePlayback,frameWarnings} from './playback-metrics.mjs';
 import {chromium,webkit} from 'playwright-core';
 import {parseArgs} from 'node:util';
-import {mkdir,mkdtemp,realpath,stat,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,readFile,realpath,stat,writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
@@ -37,31 +38,7 @@ async function open({width,height,touch=false,reduced=false,blocked=false,measur
   p.setDefaultTimeout(25000);
   p.on('pageerror',e=>report.errors.push(e.message.slice(0,180)));
   p.on('request',r=>{if(/^https?:/i.test(r.url()))report.networkRequests++;});
-  if(measure)await p.addInitScript(()=>{
-    // Media timestamps measure distinct callback frames. VideoPlaybackQuality
-    // uses an engine-specific counter. Neither is a display capture.
-    window.playbackTotals=[];
-    const counters=new WeakMap();
-    function track(v){
-      if(v.tagName!=='VIDEO'||counters.has(v))return;
-      const state={times:new Set(),callbacks:0};
-      counters.set(v,state);
-      function frame(_,info){
-        state.callbacks++;
-        state.times.add(info.mediaTime);
-        if(!v.ended)v.requestVideoFrameCallback(frame);
-      }
-      v.requestVideoFrameCallback?.(frame);
-    }
-    for(const name of ['loadedmetadata','play'])
-      document.addEventListener(name,({target})=>track(target),true);
-    document.addEventListener('ended',({target:v})=>{
-      if(v.tagName!=='VIDEO')return;
-      const q=v.getVideoPlaybackQuality?.(),state=counters.get(v);
-      window.playbackTotals.push({duration:v.duration,total:q?.totalVideoFrames,dropped:q?.droppedVideoFrames,
-        callbacks:state?.callbacks,uniqueMediaTimes:state?.times.size});
-    },true);
-  });
+  if(measure)await p.addInitScript(observePlayback);
   if(blocked)await p.addInitScript(()=>{
     const get=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(type,...rest){
@@ -77,8 +54,49 @@ async function ready(p,n) {
   await p.waitForFunction(number=>{
     const v=document.querySelector('video');
     return document.querySelector('#counter')?.textContent.startsWith(String(number).padStart(2,'0'))&&
+      document.querySelectorAll('#screen .frame').length===1&&
       document.querySelectorAll('video').length===1&&v?.readyState>=2&&document.querySelector('.frame').style.opacity==='1';
   },n);
+}
+
+// Send actual key events without waiting for each intermediate clip to load.
+// Track the peak during navigation, not just the state after a fade finishes.
+async function rapidNavigation(p,item) {
+  await p.keyboard.press('Home');
+  await ready(p,1);
+  if(await p.locator('video').evaluate(v=>v.paused))await p.locator('#toggle').click();
+  const playing=()=>p.waitForFunction(()=>{
+    const v=document.querySelector('#screen video');
+    return v&&!v.paused&&v.currentTime>.15;
+  });
+  await playing();
+  await p.evaluate(()=>{
+    const screen=document.querySelector('#screen');
+    const stats=window.navigationStats={peakFrames:0,peakVideos:0,peakPlaying:0,hasStill:false};
+    function sample(){
+      const all=screen.querySelectorAll('video');
+      stats.peakVideos=Math.max(stats.peakVideos,all.length);
+      stats.peakFrames=Math.max(stats.peakFrames,screen.querySelectorAll('.frame').length);
+      stats.peakPlaying=Math.max(stats.peakPlaying,Array.from(all).filter(v=>!v.paused&&!v.ended).length);
+      if(screen.querySelector('.frame canvas:not(.live)'))stats.hasStill=true;
+    }
+    new MutationObserver(sample).observe(screen,{subtree:true,childList:true});
+    screen.addEventListener('play',sample,true);
+    sample();
+  });
+  await p.keyboard.press('ArrowRight');
+  await ready(p,2);
+  for(let round=0;round<3;round++){
+    for(const key of ['ArrowRight','ArrowLeft','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight']){
+      await p.keyboard.press(key);
+    }
+    await ready(p,2);
+    await playing();
+  }
+  const stats=item.navigation=await p.evaluate(()=>window.navigationStats);
+  assert.equal(stats.peakVideos,1,'连续翻页时同时保留了多个视频');
+  assert.equal(stats.peakPlaying,1);
+  assert(stats.peakFrames<=2,'连续翻页时旧页面未释放');
 }
 
 async function fit(p) {
@@ -157,8 +175,12 @@ async function viewport(name,width,height,touch,reduced,blocked){
         const options=await controls.last().locator('option').count();
         assert(options>=3);
         await controls.last().selectOption('0');
-        assert.match(await output.textContent(),/^0( 个百分点)?$/u);
-        await controls.last().selectOption('1');
+        assert.match(await output.textContent(),/^0( 个百分点| 分钟)?$/u);
+        for(let i=1;i<options;i++){
+          await controls.last().selectOption(String(i));
+          const value=await output.textContent();
+          if(value!==before && /^[+−]/u.test(value))break;
+        }
         if(await output.textContent()===before)await controls.last().selectOption('0');
       }
       const after=await output.textContent();
@@ -219,14 +241,45 @@ async function viewport(name,width,height,touch,reduced,blocked){
       item.cues.push({page:n,button});
     }
   }
+  if(item.count>=3)await rapidNavigation(p,item);
   await p.context().close();
   console.log(name,item.count,item.model||'',item.cues.length);
   await save();
 }
 
+// The offline player removes its inline JSON when it loads. Keep only the
+// expected cue text and source rate. Count visible changes independently.
+async function readTimings(){
+  const source=await readFile(target,'utf8');
+  const tag='<script type="application/json" id="frames">';
+  const start=source.indexOf(tag),end=source.indexOf('</script>',start);
+  assert(start>=0&&end>start,'请指定本项目生成的播放器');
+  return JSON.parse(source.slice(start+tag.length,end)).map(({captions,fps})=>({
+    fps,lines:(captions||[]).map(c=>c.text)
+  }));
+}
+
 async function playThrough(){
+  const timings=await readTimings();
   const p=await open({width:1280,height:720,measure:true});
   const count=await p.locator('#pages button').count();
+  assert.equal(count,timings.length);
+  const expected=timings.flatMap(({lines},i)=>lines.map(t=>(i+1)+'/'+t))
+    .filter((line,i,list)=>line!==list[i-1]);
+  if(expected.length){
+    await p.evaluate(()=>{
+      const box=document.querySelector('#subtitles'),num=document.querySelector('#counter');
+      const seen=window.seenLines=[];
+      const watcher=new MutationObserver(()=>{
+        if(box.hidden||!box.textContent)return;
+        const line=parseInt(num.textContent,10)+'/'+box.textContent;
+        if(seen.at(-1)!==line)seen.push(line);
+      });
+      for(const element of [box,num])watcher.observe(element,{childList:true,subtree:true});
+    });
+    await p.keyboard.press('v');
+    assert.equal(await p.locator('#cc').getAttribute('aria-pressed'),'true');
+  }
   await p.keyboard.press('a');
   for(let i=1;i<=count;i++){
     await p.waitForFunction(n=>{
@@ -247,6 +300,13 @@ async function playThrough(){
   report.stoppedAtEnd=true;
   report.totals=await p.evaluate(()=>window.playbackTotals);
   assert.equal(report.totals.length,count);
+  if(expected.length){
+    const seen=await p.evaluate(()=>window.seenLines);
+    report.captionChanges=seen.length;
+    assert.deepEqual(seen,expected,'实播字幕顺序与播放器中的逐页讲稿不一致');
+  }
+  report.frameWarnings=report.totals.flatMap((clip,i)=>frameWarnings(clip,timings[i].fps,'第 '+(i+1)+' 页'));
+  for(const warning of report.frameWarnings)console.log(warning);
   await p.context().close();
 }
 

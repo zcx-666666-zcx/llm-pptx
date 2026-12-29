@@ -51,7 +51,7 @@ export function keepTogether(previous,next) {
       /(?:首|整|同一|第[一二三四五六七八九十\d]+)$/u.test(a) && /^[批组台颗次件幅张周天个月季页套]/u.test(b) ||
       /第$/u.test(a) && /^[一二三四五六七八九十\d]/u.test(b))return true;
   if (/(?:约|近|超过|至少|至多|不超过)$/u.test(a)&&/^\d/u.test(b) ||
-      /\d(?:\s*[万亿千])?$/u.test(a)&&/^(?:[.\d,%％]|万|亿|千|年|月|号|人|颗|艘|齿|米|公里|千米|毫秒|分钟|秒|小时|倍|件|台|元|个|次|km\b|ms\b|GB\b)/iu.test(b))return true;
+      /\d(?:\s*[万亿千])?$/u.test(a)&&/^(?:[.\d,%％]|万|亿|千|年|月|号|人|颗|艘|齿|米|公里|千米|毫秒|分钟|秒|小时|倍|件|台|元|个|次|座|份|吨|克|kg\b|km\b|ms\b|GB\b)/iu.test(b))return true;
   return a.endsWith('另一') && /^[端次颗个台]/u.test(b) || a.endsWith('服务') && b.startsWith('器') ||
     a.endsWith('地面') && b.startsWith('网关') ||
     a.endsWith('猎鹰') && /^\d/u.test(b) || /[0-9a-z.-]$/iu.test(a)&&/^[0-9a-z.-]/iu.test(b)&&!/\s$/u.test(previous);
@@ -111,11 +111,12 @@ export function genericOutline(page, record) {
     conveyor:'left_text_right_image',solar:'left_text_right_image',circuit:'two_column_comparison',water:'left_text_right_image',
     brew:'left_text_right_image',
     gears:'left_text_right_image',belt:'full_image_text_overlay',rack:'two_column_comparison',crank:'left_text_right_image',
+    paired:'two_column_comparison',agenda:'chart_with_insight',
     trend:'chart_with_insight',share:'two_column_comparison',funnel:'chart_with_insight',
     gallery: record.more?.length === 2 ? 'three_column_cards' : 'two_column_comparison'
   };
   return {
-    title: page.title, type: ['table','count','trend','funnel','bars'].includes(page.variant) ? 'data' : ['gallery','flow','route','share'].includes(page.variant) ? 'content' : page.kind,
+    title: page.title, type: ['gallery','flow','route','share','paired'].includes(page.variant) ? 'content' : ['table','count',...chartKinds].includes(page.variant) ? 'data' : page.kind,
     layout: page.kind==='cover' && !pictureScene(page.motion?.kind) ? 'cover_full_image_overlay' :
       page.kind === 'closing' && !page.flow && !page.table && page.variant !== 'gallery' ? 'closing_cta' : layout[page.variant],
     brief: `${page.title}。依据原文第 ${page.blocks.join('、')} 段，${page.flow?.join(' → ') || page.motion?.reason || (page.table ? '对照原表中的资料' : '在画面留白处介绍要点')}。${page.body || page.title}`,
@@ -328,8 +329,11 @@ export function genericPage(page, record) {
     const lines = Math.ceil(length / (width / (style === 'title' ? 50 : style === 'heading' ? 44 : 40)));
     const y = !body ? 225 : page.theme==='warm'&&lines===1&&body.length<=56 ? 205 : Math.max(72, 192 - 35 * lines);
     const h = Math.min(196, Math.max(99, 62 * lines + 10));
-    elements.push(head(y, h));
-    if (body) elements.push(summary(y + h + 15, 565 - y - h, body.length>82?'under':'body'));
+    if(page.vignette==='reading')elements.push(head(94,143),summary(254,165));
+    else{
+      elements.push(head(y, h));
+      if (body) elements.push(summary(y + h + 15, 565 - y - h, body.length>82?'under':'body'));
+    }
   }
   if (page.caption) {
     const closing=variant==='closing' && record.asset && length<=11 && body.length<=60 && page.caption.length<=25;
@@ -479,14 +483,23 @@ function countPage(page,record) {
 
 function comparisonPage(page) {
   const {metric,values,labels}=page.series;
-  const dark=page.variant==='share',fg=dark?'white':'ink',sub=dark?'muted':'slate';
+  const dark=page.variant==='share'||page.variant==='agenda',fg=dark?'white':'ink',sub=dark?'muted':'slate';
   const {table,base,end,rowHeight}=comparisonLayout(values.length,page.variant);
   const top=table.y+Math.floor((rowHeight-30)*0.5);
   const elements=[words(72,46,1135,81,page.title,page.title.length>20?'heading':'title',fg)];
   if (page.body) elements.push(words(73,132,1134,95,projectLines(page.body,1134,19),'body',sub,{lineSpacingPct:114}));
   const grid=tableElement(page.table);
-  elements.push({...grid,...table,sizePt:15,rowHeights:grid.rows.map(()=>1)});
-  if (!dark) elements.push(words(base,top,end-base,41,metric,'label','ink'));
+  const shortCells=page.table.cells[0].length<=3 && page.table.cells.flat().every(s=>Array.from(s).length<=6);
+  elements.push({...grid,...table,sizePt:shortCells?17:15,rowHeights:grid.rows.map(()=>1)});
+  if (page.variant==='paired') {
+    for (const [i,text] of page.series.heading.entries()) {
+      elements.push(words(base+28+i*235,top,198,42,text,'label',i?'rust':'ink'));
+    }
+  } else if (page.variant==='agenda') {
+    const rows=page.table.cells;
+    elements.push(words(base-4,top,160,41,rows[1][1],'label','white'),
+      words(end-152,top,160,41,rows.at(-1)[2],'label','white',{align:'right'}));
+  } else if (!dark) elements.push(words(base,top,end-base,41,metric,'label','ink'));
   if (page.variant==='trend') {
     const dx=(end-base-36)/(values.length-1), w=Math.floor(Math.min(dx-3,120));
     for (const [i,label] of labels.entries()) {
@@ -499,6 +512,6 @@ function comparisonPage(page) {
   }
   if (page.caption) elements.push(words(73,637,1130,55,page.caption,'caption',sub));
   const notes=[page.notes.slice(0,6200),'Word 原文段落 '+page.blocks.join('、'),...(page.sources||[]),
-    page.motion.reason+'。图中显示'+metric+'，颜色按原表行序移动。修改数值后请同步更新原始表格并重新生成图形。'].join('\n\n');
+    page.motion.reason+'。修改数值或起止时间后请同步更新原始表格并重新生成图形。'].join('\n\n');
   return {elements,notes};
 }

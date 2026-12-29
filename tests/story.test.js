@@ -12,7 +12,7 @@ import { NS, descendants, readXml, serialize, loadPackage } from '../src/package
 import { applyAnimationPlan } from '../src/animation.js';
 import { runOwnedProcess } from '../src/run-resources.js';
 import { draftFromWord, extractWordStory, highlights, sha256 } from '../src/story/document.js';
-import { applyReview, composeGeneric, reviewTemplate, flowOf, keyQuantity, reviewedImage } from '../src/story/editorial.js';
+import { applyReview, composeGeneric, reviewTemplate, flowOf, keyQuantity, reviewedImage, planMotion } from '../src/story/editorial.js';
 import { keywords, acquireImage, selectPhotos, englishTopics, searchCommons, illustrationTopic } from '../src/story/images.js';
 import { genericPage } from '../src/story/layout.js';
 import { directPlan, inspectScenes, slideFiles, animateStory } from '../src/story/motion.js';
@@ -62,6 +62,52 @@ test('Word follows inherited headings, tables and live text, not tracked deletio
   const view = genericPage(composed.pages[1], {});
   assert.equal(view.elements.find(e => e.type === 'table').rows[1][1].text, '12');
   assert.match(view.notes, /尚|北岸/);
+});
+
+const checkpoints = ['接收申请', '核对材料', '分配编号', '交付回执'];
+async function numberedSource({ fmt = 'decimal', start = 1, title = '如何办理？', labels = checkpoints,
+  inline = false, change = () => '', separate = false, punctuation = '%1.' } = {}) {
+  const props = '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr>';
+  const style = '<w:pStyle w:val="task"/>';
+  const rows = labels.map((v,i) => (separate && i===2 ? p('另有一组。') : '') +
+    `<w:p><w:pPr>${change(i) || (inline ? props : style)}</w:pPr><w:r><w:t>${v}</w:t></w:r></w:p>`);
+  return doc(p('办事指南', 'Title') + p(title, 'Heading2') + p('请携带原件。') + rows.join(''), z => {
+    z.file('word/styles.xml', `<w:styles xmlns:w="${w}"><w:style w:styleId="task"><w:basedOn w:val="base"/></w:style>
+      <w:style w:styleId="base"><w:pPr>${props}</w:pPr></w:style></w:styles>`);
+    z.file('word/numbering.xml', `<w:numbering xmlns:w="${w}"><w:abstractNum w:abstractNumId="3"><w:lvl w:ilvl="0">
+      <w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${punctuation}"/></w:lvl></w:abstractNum>
+      <w:num w:numId="7"><w:abstractNumId w:val="3"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="${start}"/></w:lvlOverride></w:num></w:numbering>`);
+  });
+}
+test('Word decimal steps survive extractive summarization, style inheritance and the review round trip', async () => {
+  for (const inline of [true, false]) {
+    const source = await numberedSource({ inline });
+    const draft = draftFromWord(source);
+    for (const d of [draft, applyReview(source,reviewTemplate(draft))]) {
+      const page = planMotion(d,source).pages[1];
+      assert.equal(page.motion.kind, 'route');
+      assert.deepEqual(page.flow,checkpoints);
+      assert.equal(page.body,'请携带原件。');
+      assert.match(page.notes,/分配编号\n交付回执/);
+      assert.ok(source.blocks.slice(-4).every(x => page.selected.includes(x.id)));
+    }
+  }
+  const source = await doc(p('Install','Title') + p('How to install','Heading1') +
+    ['1. Unpack','2. Check','3. Run'].map(x=>p(x)).join(''));
+  assert.deepEqual(planMotion(draftFromWord(source),source).pages[1].flow,['Unpack','Check','Run']);
+});
+test('parallel, interrupted, restarted and ambiguous lists never assert a sequence', async () => {
+  for (const opts of [{fmt:'bullet'}, {start:3}, {punctuation:'%1.%2.'}, {separate:true},
+    {title:'注意事项'}, {title:'步骤不分先后'}, {labels:[...checkpoints,'备案','封存']},
+    {change:i=>i===3?'<w:pStyle w:val="task"/><w:numPr><w:numId w:val="0"/></w:numPr>':''},
+    {change:i=>i===1?'<w:pStyle w:val="task"/><w:numPr><w:ilvl w:val="1"/></w:numPr>':''}]) {
+    const src = await numberedSource(opts);
+    assert.equal(planMotion(draftFromWord(src),src).pages[1].flow,undefined,JSON.stringify(opts));
+  }
+  for(const rows of [['1.5 kg','2.5 kg','3.5 kg'], ['1、甲','3、乙','4、丙']]) {
+    const src=await doc(p('指南','Title')+p('操作步骤','Heading1')+rows.map(x=>p(x)).join(''));
+    assert.equal(planMotion(draftFromWord(src),src).pages[1].flow, undefined);
+  }
 });
 
 test('Word only reads permitted embedded image bytes, deduplicates them and never follows external relations', async t => {

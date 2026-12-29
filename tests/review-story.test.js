@@ -12,6 +12,55 @@ const doc=await extractWordStory(await readFile(new URL('energy.docx',sample)));
 const review=JSON.parse(await readFile(new URL('review.json',sample)));
 const original=reviewTemplate(draftFromWord(doc));
 
+const night=await extractWordStory(await readFile(new URL('../examples/night/night.docx',import.meta.url)));
+const proposal=()=>reviewTemplate(draftFromWord(night));
+
+test('a portable review can omit flow and retain every referenced Word step in order',()=>{
+  const input=proposal(), labels=input.pages[3].flow;
+  delete input.pages[3].flow;
+  const {plan,summary}=examineProposal(night,input,{strict:true});
+  assert.equal(plan.pages[3].scene,'route');
+  assert.deepEqual(plan.pages[3].flow,labels);
+  assert.deepEqual(summary.structure,{tables:3,sequences:1,issues:[]});
+  assert.equal(input.pages[3].flow,undefined);
+});
+
+test('a source id alone cannot stand for a visible step or a complete table',()=>{
+  for (const mutate of [
+    p=>p[3].flow.pop(), p=>p[3].flow.reverse(), p=>{p[3].scene='photo'},
+    p=>{p[3].blocks.reverse()},p=>p[3].blocks.pop(),
+    p=>p[0].blocks.push(p[4].blocks.pop()), p=>p[5].blocks.push(p[4].blocks.pop()),
+    p=>{p[3].flow[2]='交押金'}, p=>p[2].blocks.pop()
+  ]){
+    const input=proposal();
+    mutate(input.pages);
+    const {summary}=examineProposal(night,input);
+    assert(summary.structure.issues.length>0);
+    assert(summary.warnings.some(msg=>/原表|编号流程/.test(msg)));
+    assert.throws(()=>examineProposal(night,input,{strict:true}),/原表|编号流程/);
+  }
+});
+
+test('strict review detects missing ordinary references, excerpts and swapped people or times',()=>{
+  const text=proposal();
+  text.pages[1].blocks.pop();
+  assert.throws(()=>examineProposal(night,text,{strict:true}),/遗漏.*4/);
+  const book=structuredClone(night);
+  book.blocks.find(b=>b.id===7).rows.push(['A','4','2'],['B','7','2'],['C','5','4']);
+  assert.throws(()=>examineProposal(book,proposal(),{strict:true}),/原表/);
+  for(const [n,written,correct] of [
+    [2,'靠窗阅读，从 8 座增到 12 座','靠窗阅读，从 6 座增到 18 座'],
+    [4,'邻里共读 19:20–21:10','邻里共读 18:30–19:10'],
+    [5,'周五到访人数为 24 人','周五到访人数为 48 人']
+  ]){
+    const input=proposal();
+    input.pages[n].title=written;
+    assert.throws(()=>examineProposal(night,input,{strict:true}),/原表/);
+    input.pages[n].title=correct;
+    assert.doesNotThrow(()=>examineProposal(night,input,{strict:true}));
+  }
+});
+
 test('two independent proposals are checked against one source, not given synthetic scores',()=>{
   const a=examineProposal(doc,original),b=examineProposal(doc,review);
   for(const {summary,plan} of [a,b]){

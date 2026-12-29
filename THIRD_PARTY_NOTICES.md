@@ -15,6 +15,8 @@
 | @napi-rs/canvas 0.1.80 | 场景绘制、像素对照与前景合成 | [MIT](licenses/napi-rs-canvas.MIT.txt) | https://github.com/Brooooooklyn/canvas |
 | omggif 1.0.10 | GIF 增量帧写入与回读 | [MIT](licenses/omggif.MIT.txt) | https://github.com/deanm/omggif |
 
+《末班车后的书房》使用虚构的社区设计方案、模拟数据和三张由 OpenAI 图像工具生成的插画。雨丝、玻璃水滴、阅读区小景、借阅步骤、图表和时钟由本项目代码绘制。见 [示例说明](examples/night/credits.md)。
+
 Word 演示流程通过本机命令调用 GenOffice、FFmpeg 和 ffprobe。仓库不分发这些程序。星链示例的照片、纹理、作者与许可逐项列在 [assets.json](examples/starlink-film/assets.json)，事实来源见 [story.js](examples/starlink-film/story.js) 中的 references。其他文档的配图记录保存在每次运行的 assets.json 和讲者备注中。
 
 PptxGenJS 的完整 MIT 声明保存在 `licenses/PptxGenJS.MIT.txt`。其他依赖随 npm 包保留自己的 LICENSE / NOTICE；分发包含依赖的版本时需一起保留。具体版本和依赖完整性由 `package-lock.json` 锁定。

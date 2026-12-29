@@ -5,10 +5,11 @@ const help = `用法
   npm run story -- doctor [--json]
   npm run story -- demo [--offline] [--static-only] [--classic] [--mobile] [--vertical]
   npm run story -- extract 文档.docx [--max-pages 12]
-  npm run story -- check 文档.docx --review 待校对.json
-  npm run story -- compare 文档.docx --candidate 第一稿.json --candidate 第二稿.json
-  npm run story -- make 文档.docx [--online] [--review review.json] [--reuse-images image-lock.json] [--static-only | --preview | --mobile] [--vertical]
+  npm run story -- check 文档.docx --review 待校对.json [--strict]
+  npm run story -- compare 文档.docx --candidate 第一稿.json --candidate 第二稿.json [--strict]
+  npm run story -- make 文档.docx [--online] [--review review.json] [--strict] [--reuse-images image-lock.json] [--static-only | --preview | --mobile] [--vertical]
   npm run story -- rehearse 已微调.pptx --scenes 场景目录 [--captions talk.json]
+  npm run story -- refresh 已改数值.pptx --scenes 场景目录 [--output 交付目录]
   npm run story -- animate 已微调.pptx [--scenes 场景目录] [--preview | --mobile] [--vertical] [--captions talk.json] [--mode loops|native|video]
   npm run story -- showcase 第一份/audience.zip 第二份/audience.zip [--title "离线放映厅"] [--output 交付目录]
 
@@ -18,8 +19,10 @@ demo 使用星链 Word 示例，首次下载已核对的照片与纹理。缓存
 --art-dir 配图目录。把生成图按页码存放在 extract 或 check 返回的 illustrations.artDir，使用同一文稿和分镜导入。
 --theme warm 为通用图文页使用暖色纸张、深棕阴影和光尘，默认 standard。技术示意图沿用原来的配色。
 extract 附带场景清单和 review.schema.json。check 离线核对模型返回的 JSON，禁止指定本地文件。
+--strict 在 check、compare 或 make --review 中要求段落引用完整、原表和已识别的编号流程完整展示，并核对可识别的行名与量值。
 make 默认只使用原文中的图片和本地绘图。--online 允许用主题关键词检索 Wikimedia Commons。
 --static-only 保留可编辑稿和场景配方。人工微调后保存到新文件，再用 animate。
+refresh 根据同一张原生表里的新数值重画图表。请检查新副本和讲稿，并把新的 static 和 scenes 一起交给 animate。
 rehearse 生成无需联网的排练页，支持修改讲解文案和时间。--captions 仅接受与已保存 PPTX 匹配的讲稿，内容会在观众端公开。
 --preview 同时导出 1080p 连续视频和独立的浏览器放映文件，demo 默认开启。
 --vertical 包含 --preview，另存 720×1280 竖屏视频。讲稿字幕直接绘入视频。
@@ -39,7 +42,7 @@ try {
     classic: {type:'boolean'}, 'reuse-images': {type:'string'},
     'static-only': { type: 'boolean' }, online: { type: 'boolean' }, offline: { type: 'boolean' },
     review: { type: 'string' }, scenes: { type: 'string' }, mode: { type: 'string' },
-    candidate: { type:'string',multiple:true },
+    candidate: { type:'string',multiple:true }, strict:{type:'boolean'},
     library: {type:'string'}, captions: {type:'string'}, 'art-dir':{type:'string'}, theme:{type:'string'},
     output: { type: 'string' }, 'max-pages': { type: 'string' }
   } });
@@ -65,10 +68,13 @@ try {
       compare: ['candidate', 'output'],
       make: ['generic', 'online', 'offline', 'review', 'reuse-images', 'library', 'art-dir', 'theme', 'max-pages', 'static-only', 'preview', 'mobile', 'vertical', 'output', 'mode'],
       rehearse: ['scenes','captions','output'],
+      refresh: ['scenes','output'],
       animate: ['scenes', 'preview', 'mobile', 'vertical', 'mode', 'captions', 'output']
     };
     if (!Object.hasOwn(allowed, action) || args.length !== (action === 'demo' ? 1 : 2)) throw Error(help);
     if(['demo','make','animate'].includes(action))allowed[action].push('audience','credits');
+    if(['check','compare','make'].includes(action))allowed[action].push('strict');
+    if(action==='make' && v.strict && !v.review)throw Error('make --strict 需同时指定 --review');
     const extra = Object.keys(v).find(k => !allowed[action].includes(k));
     if (extra) throw Error(`${action} 不接受参数 --${extra}\n` + help);
     if (v.offline && v.online) throw Error('不能同时启用在线和离线模式');
@@ -78,12 +84,12 @@ try {
     if (v.mode && !['native', 'loops', 'video'].includes(v.mode)) throw Error('mode 仅支持 native、loops、video');
     if (v.review && v['max-pages']) throw Error('已指定编辑脚本，页数由脚本决定');
     const options = { output: v.output, demo: action === 'demo', mode: v.mode, generic: v.generic, review: v.review, staticOnly: v['static-only'],
-      audience:v.audience,credits:v.credits,
+      audience:v.audience,credits:v.credits,strict:v.strict,
       classic:v.classic, reuseImages:v['reuse-images'], candidates:v.candidate, library:v.library, artDir:v['art-dir'], theme:v.theme,
       mobile:v.mobile, vertical:v.vertical, captions:v.captions, preview: v.preview || v.mobile || v.vertical || (action === 'demo' && !v['static-only']), online: v.online, offline: v.offline,
       maxPages: v['max-pages'] === undefined ? undefined : Number(v['max-pages']), scenes: v.scenes };
-    const { exampleWord, extractWorkflow, checkWorkflow, compareWorkflow, makeWorkflow, animateWorkflow, rehearseWorkflow }=await import('../src/story/workflow.js');
-    const run = { extract: extractWorkflow, check: checkWorkflow, compare:compareWorkflow, rehearse:rehearseWorkflow, animate: animateWorkflow }[action] || makeWorkflow;
+    const { exampleWord, extractWorkflow, checkWorkflow, compareWorkflow, makeWorkflow, animateWorkflow, rehearseWorkflow, refreshWorkflow }=await import('../src/story/workflow.js');
+    const run = { extract: extractWorkflow, check: checkWorkflow, compare:compareWorkflow, rehearse:rehearseWorkflow, refresh:refreshWorkflow, animate: animateWorkflow }[action] || makeWorkflow;
     const result=await run(action === 'demo' ? exampleWord : file, options);
     console.log(JSON.stringify(result, null, 2));
     if (action==='compare' && !result.validCount) process.exitCode=1;

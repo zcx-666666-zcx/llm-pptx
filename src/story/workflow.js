@@ -9,7 +9,7 @@ import { acquireImage, selectPhotos, imageChoices, reuseImages } from './images.
 import { generatedArt, writeArtBrief } from './artwork.js';
 import { sourceGuide } from './sources.js';
 import { checkedSpecs, genericOutline, genericPage, foregroundPhoto, credit } from './layout.js';
-import { photoScene } from './canvas.js';
+import { photoScene,readingPlate } from './canvas.js';
 import { directedScene } from './visuals.js';
 import { createFrames, motionBudget, needsRebudget } from './video.js';
 import { animateStory, directPlan, inspectScenes } from './motion.js';
@@ -18,8 +18,12 @@ import { makePortrait } from './portrait.js';
 import { makePreview, mobilePreview } from './preview.js';
 import { auditVisuals } from './quality.js';
 import { ensureTables } from './tables.js';
-import { loadProposal, examineProposal, promptFor } from './reviews.js';
+import { chartUpdate,replacePosters } from './rechart.js';
+import { bindRecipe,posterGuard } from './posters.js';
+import { isDeepStrictEqual } from 'node:util';
+import { loadProposal, examineProposal, promptFor, auditStructure } from './reviews.js';
 import { writePlayer } from './player.js';
+import { writeStartPage } from './outputs.js';
 import {audienceZip,audienceCredits} from './audience.js';
 import { captionDraft, loadCaptions, rehearsal, saveCaptions } from './captions.js';
 import { artifacts, inRun, officeCLI, readJSON, two, writeJSON } from './run.js';
@@ -77,11 +81,12 @@ export async function checkWorkflow(file, options = {}) {
     const source = await sourceOf(input);
     const {data} = await loadProposal(review);
     const directed = planMotion(applyModelReview(source, data), source);
+    const structure=auditStructure(source,directed,options);
     const motionPlan = await writePlan(run, directed);
     const accepted = path.join(run.dir, 'accepted-review.json');
     await writeJSON(accepted, data);
     const illustrations=await writeArtBrief(run,directed);
-    return {accepted, motionPlan, illustrations, sourceSha256: source.sha256, pages: directed.pages.length,
+    return {accepted, motionPlan, illustrations, structure, sourceSha256: source.sha256, pages: directed.pages.length,
       seconds: scenePlan(directed).seconds, warnings: directed.warnings};
   }, { output: options.output });
 }
@@ -103,7 +108,7 @@ export async function compareWorkflow(file, options={}) {
         const loaded=await loadProposal(proposal);
         item.sha256=loaded.digest;
         data=loaded.data;
-        result=examineProposal(source,data);
+        result=examineProposal(source,data,options);
       } catch(error) {
         candidates.push({...item,valid:false,error:error.message.slice(0,1600)});
         continue;
@@ -113,7 +118,7 @@ export async function compareWorkflow(file, options={}) {
       await writeJSON(path.join(run.dir,motion),result.plan);
       candidates.push({...item,valid:true,accepted,motion,...result.summary});
     }
-    const report={sourceSha256:source.sha256,validCount:candidates.filter(c=>c.valid).length,candidates,
+    const report={sourceSha256:source.sha256,strict:!!options.strict,validCount:candidates.filter(c=>c.valid).length,candidates,
       scope:'离线核对文档摘要、段落、量值、页数和镜头。外部资料与改写的真实性仍需人工复核。'};
     await writeJSON(path.join(run.dir,'comparison.json'),report);
     return report;
@@ -135,9 +140,11 @@ export async function storeRecipe(dir, draft, assets, sample) {
     if (!Object.values(art).includes(name)) await writeFile(path.join(out, name), bytes, { flag: 'wx', mode: 0o600 });
     art[key] = name;
   }
-  const pages = draft.pages.map(({ id, variant, scene, phase, duration, title, body, flow, motion, series, theme }) =>
-    ({ id, variant, scene, phase, duration, title, body, flow, motion, series, theme }));
-  await writeJSON(path.join(dir, 'recipe.json'), { version: 1, sample, sourceSha256: draft.sourceSha256, art, pages });
+  const pages = draft.pages.map(({ id, variant, scene, phase, duration, title, body, flow, motion, series, theme, weather, dial, vignette }) =>
+    ({ id, variant, scene, phase, duration, title, body, flow, motion, series, theme, weather, dial, vignette }));
+  const recipe={ version: 1, sample, sourceSha256: draft.sourceSha256, art, pages };
+  await writeJSON(path.join(dir, 'recipe.json'),recipe);
+  await bindRecipe(dir,recipe);
 }
 
 function ordinaryScene(page, assets, maps) {
@@ -147,8 +154,9 @@ function ordinaryScene(page, assets, maps) {
   return directedScene(page, assets, maps);
 }
 
-export async function restoreRecipe(dir, original) {
+export async function restoreRecipe(dir, original, run={state:{}}) {
   const recipe = await readJSON(path.join(dir, 'recipe.json'));
+  const posters={records:original.scenes,verify:posterGuard(run,dir,original,recipe)};
   const { sample, art, pages } = recipe;
   if (recipe.version !== 1 || !pages?.length || pages.length > 60 || pages.length !== original.scenes.length ||
       pages.some((p, i) => p.id !== i + 1 || !Number.isFinite(p.phase) || p.scene !== original.scenes[i].scene ||
@@ -164,12 +172,13 @@ export async function restoreRecipe(dir, original) {
     assets[id] = { file, sha256: name.slice(0, 64) };
   }
   const maps = sample || assets.day && assets.night && assets.clouds ? await loadMaps(assets) : null;
-  return { sample, pages, assets, sourceSha256: recipe.sourceSha256, scene: sample ? page => makeScene(page.scene, maps, assets) :
+  return { sample, pages, assets, posters, sourceSha256: recipe.sourceSha256, scene: sample ? page => makeScene(page.scene, maps, assets) :
     page => ordinaryScene(page, assets, maps) };
 }
 
 async function buildGeneric(run, source, draft, options) {
   draft = planMotion(draft, source);
+  auditStructure(source,draft,options);
   const library = await readJSON(path.join(example, 'assets.json'));
   const catalog = {}, cache = path.join(artifacts, '.image-cache');
   const overrides = options.reuseImages ? await reuseImages(draft, await readJSON(options.reuseImages), cache) : new Map();
@@ -208,7 +217,8 @@ async function buildGeneric(run, source, draft, options) {
     for(const page of composed.pages)if(['cover','closing'].includes(page.variant))page.theme='workshop';
   if(options.theme==='warm'){
     composed.theme='warm';
-    for(const page of composed.pages)if(pictureScene(page.motion?.kind))page.theme='warm';
+    for(const page of composed.pages)if(pictureScene(page.motion?.kind) || ['route','paired','agenda','bars'].includes(page.variant))page.theme='warm';
+    for(const page of composed.pages)if(readingPlate(page))page.vignette='reading';
   }
   const assets = Object.fromEntries(photos.records.map(item => [item.page, item.more.length
     ? { ...item.asset, additional: item.more } : item.asset]));
@@ -278,7 +288,9 @@ export function resolveAuthoring(source, extracted, options) {
 async function prepare(run, source, extracted, options) {
   const sample = !options.generic && !options.review && !options.artDir && source.sha256 === sampleHash && extracted.pages.length === layout.length;
   if (!sample) {
-    const draft = options.review ? applyReview(source, await readJSON(options.review)) : extracted;
+    const draft = !options.review ? extracted : options.strict
+      ? applyModelReview(source,(await loadProposal(options.review)).data)
+      : applyReview(source,await readJSON(options.review));
     return { sample, ...await buildGeneric(run, source, draft, options) };
   }
   const { assets, scene } = await starlinkLibrary(run, source, {
@@ -315,9 +327,9 @@ async function preparePlayback(run, from, { preview, mode }, inputBytes) {
     if (!available?.isFile()) return { directory: from, sample };
     run.state.warnings.push('静态稿和已有动图接近容量上限，已用本地场景重新分配动图容量');
   }
-  const recipe = await restoreRecipe(from, initial);
+  const recipe = await restoreRecipe(from, initial,run);
   const directory = await createFrames(run, recipe.pages, recipe.scene, {
-    loops: wantLoops, video: wantVideo, profile: profileFor(recipe.pages.length, recipe.sample),
+    posters:recipe.posters,loops: wantLoops, video: wantVideo, profile: profileFor(recipe.pages.length, recipe.sample),
     budget: wantLoops && !recipe.sample ? motionBudget(inputBytes) : undefined
   });
   const built = await readJSON(path.join(directory, 'index.json'));
@@ -436,8 +448,82 @@ async function finish(run, input, options, knownStatic) {
       skipped: native.report.skippedSlides, structure: deck.structural, staticLayout: staticQA.counts, dynamicLayout: filmQA.counts,
       staticGrid: staticQA.grid, dynamicGrid: filmQA.grid, sampled, playback: deck.actualPlayback }, warnings
   };
+  // A nested make run links its authored and animated files from one page
+  // in the parent directory, never via ../ references in the subdirectory.
+  if(!knownStatic)result.entry=await writeStartPage(run.dir,result,{
+    files:staticQA.files,slides:deck.plan.slides,timeline:captions&&await readJSON(captions.json)
+  });
   await writeJSON(path.join(run.dir, 'result.json'), result);
   return result;
+}
+
+// An explicit authoring pass, never implicit in animate. Only redraw data
+// backgrounds. All XML (including notes, slide order, edits and animation
+// timelines) stays byte-for-byte the author's. The new library is separate.
+export async function refreshWorkflow(file,options={}) {
+  if(!options.scenes)throw Error('刷新表格需要用 --scenes 指定与手改稿匹配的场景目录');
+  const input=path.resolve(file),from=path.resolve(options.scenes);
+  if(path.extname(input).toLowerCase()!=='.pptx' || (await stat(input)).size>30*1024*1024)
+    throw Error('请指定不超过 30 MiB 的静态 PPTX');
+  return inRun('refresh',{input,scenes:from},async run=>{
+    const bytes=await readFile(input),original=await readJSON(path.join(from,'index.json'));
+    if(original.version!==1 || !original.scenes?.length || original.scenes.length>60)throw Error('无效的场景目录');
+    const {matches,plan}=await inspectScenes(bytes,original,{inspectData:true});
+    const pending=matches.filter(m=>m.changedTable);
+    if(matches.some(m=>m.reason && !m.changedTable))throw Error('原版式或插图已经变化，需逐页复核后重建');
+    if(!pending.length)throw Error('没有可刷新的数值变化。请核对场景目录、原生表格和底图，文字微调可直接用 animate');
+    const recipe=await restoreRecipe(from,original,run);
+    const changes=[],log=[],seen=new Set();
+    for(const item of pending){
+      const {part,record,rows,box}=item.changedTable;
+      const p=recipe.pages[record.page-1];
+      if(!p || seen.has(p.id) || !isDeepStrictEqual(p.series,record.series) || original.scenes[p.id-1]!==record)
+        throw Error('原始表格和场景配方不匹配或同一底图被重复使用');
+      const paint=await recipe.scene(p);
+      await recipe.posters.verify(p.id,paint(record.phase).toBuffer('image/jpeg',94),record.phase);
+      let changed;
+      try { changed=chartUpdate(record,rows,box,plan.size,plan.slides[item.page-1].objects); }
+      catch(error){throw Error('第 '+item.page+' 页，'+error.message);}
+      seen.add(p.id);
+      p.series=changed.series;
+      changes.push({part,file:item.file,record});
+      log.push({page:item.page,sourcePage:p.id,kind:p.variant,cells:changed.changes});
+    }
+    const scenes=await createFrames(run,recipe.pages,recipe.scene,{posters:{...recipe.posters,changed:seen}});
+    const next=await readJSON(path.join(scenes,'index.json'));
+    if(next.scenes.some((r,i)=>!seen.has(r.page) && r.sha256!==original.scenes[i].sha256))
+      throw Error('未修改页的底图无法复现，已停止刷新');
+    await storeRecipe(scenes,recipe,recipe.assets,false);
+    const updated=await replacePosters(bytes,changes,scenes,next.scenes);
+    const current=await inspectScenes(updated,next);
+    for(const m of matches){
+      const saved=current.matches[m.page-1];
+      if (m.changedTable ? !saved?.target || !isDeepStrictEqual(saved.table?.rows,m.changedTable.rows) :
+          m.target!==saved?.target || m.preserved!==saved?.preserved)
+        throw Error('第 '+m.page+' 页回读时表格或背景匹配失败');
+    }
+    if(!(await readFile(input)).equals(bytes))throw Error('手改稿在刷新过程中发生变化，请保存后重试');
+    const result=path.join(run.dir,'refreshed.pptx');
+    await writeFile(result,updated,{flag:'wx',mode:0o600});
+    const qa=await inspectDeck(run,result,'static',plan.slides.length);
+    const edit=await verifyEdit(run,result);
+    const report=path.join(run.dir,'data-changes.json');
+    const proof={inputSha256:sha256(bytes),sha256:sha256(updated),changes:log,
+      preserved:matches.filter(m=>m.preserved).map(m=>({page:m.page,reason:m.preserved}))};
+    await writeJSON(report,proof);
+    const talk=await planTalk(result,scenes,undefined,{optional:true});
+    const warnings=[...talk.warnings,{message:'只重画了图表。请核对标题、正文、备注和数据结论，重新审校讲稿。'}];
+    if(!edit.sameMedia || !edit.pageStructureUnchanged)warnings.push({message:'GenOffice 另存时媒体或几何发生变化，请核对编辑报告'});
+    let captions,editor;
+    if(talk.timeline){
+      captions=await saveCaptions(run.dir,talk.timeline);
+      editor=await rehearsal(run.dir,talk.timeline,qa,{marks:talk.marks,warnings});
+    }
+    const saved={static:result,scenes,report,...proof,staticGrid:qa.grid,layout:qa.counts,
+      editReadback:edit.readback,captions,rehearsal:editor,warnings};
+    saved.entry=await writeStartPage(run.dir,saved,{files:qa.files,slides:plan.slides,timeline:talk.timeline});
+    return saved;
+  },{output:options.output});
 }
 
 export async function animateWorkflow(file, options = {}) {
@@ -494,6 +580,10 @@ export async function makeWorkflow(file, options = {}) {
       captions:staticCaptions,rehearsal:staticRehearsal,
       staticChecks: staticQA.directory, tables:generated.tables, cleanup: generated.cleanup, editReadback: edit.readback, warnings
     };
+    if(options.staticOnly)base.entry=await writeStartPage(run.dir,base,{
+      files:staticQA.files,slides:(await readJSON(generated.planPath)).slides,
+      timeline:staticCaptions&&await readJSON(staticCaptions.json)
+    });
     await writeJSON(path.join(run.dir, 'static-result.json'), base);
     process.stderr.write('可编辑静态稿 ' + inputDeck + '\n');
     let result = base;
@@ -504,6 +594,10 @@ export async function makeWorkflow(file, options = {}) {
       const unique = new Map([...warnings, ...motion.warnings].map(w => [JSON.stringify(w), w]));
       result = { ...base, ...motion, motionDir: motion.dir, warnings: [...unique.values()] };
       delete result.dir;
+      result.entry=await writeStartPage(run.dir,result,{
+        files:staticQA.files,slides:(await readJSON(motion.plan)).slides,
+        timeline:result.captions&&await readJSON(result.captions.json)
+      });
     }
     await writeJSON(path.join(run.dir, 'result.json'), result);
     return result;

@@ -26,7 +26,7 @@ function rows(c,text,limit) {
     if(row && c.measureText(pair).width>limit && !/^[，。！？；、）.,:!?%％]/u.test(word) &&
       !keepTogether(row,text.slice(index))){
       const unit=row.match(/[\d,.]+\s*$/u);
-      if(unit && unit.index>0 && /^(?:万|亿|公里|千米|毫秒|小时|齿|人|艘|颗|元|米)/u.test(word)){
+      if(unit && unit.index>0 && /^(?:万|亿|公里|千米|毫秒|小时|齿|人|艘|颗|元|米|座|秒|分钟|克|吨|次|份|台)/u.test(word)){
         lines.push(row.slice(0,unit.index).trim());row=unit[0]+word;
       }else{lines.push(row.trim());row=word.trimStart();}
     }else row=pair;
@@ -38,6 +38,9 @@ export function fitPortraitText(ctx,text,{maxSize=50,maxLines=3,available=612,bo
   const s=text.trim().replace(/\s+/gu,' ');
   for(let size=maxSize;size>=24;size-=2){
     font(ctx,s,size,bold);
+    const comparison=text.split('　');
+    if(maxLines>1 && comparison.length===2 && comparison[1].includes(' → ') &&
+        comparison.every(line=>line.trim() && ctx.measureText(line).width<=available))return {size,lines:comparison};
     const sentences=s.split(/(?<=[。！？])\s*/u).filter(Boolean);
     if(sentences.length>1 && sentences.length<=maxLines &&
       sentences.every(line=>ctx.measureText(line).width<=available))return {size,lines:sentences};
@@ -120,8 +123,10 @@ export function typesetPortrait(page,index,total,window,cueIndex,active=-1,matte
   ctx.fillStyle=warm?'#674631':'#355059';ctx.fillRect(175,64,491,3);
   ctx.fillStyle=bar;ctx.fillRect(175,63,491*(index+1)/total,5);
   const cap=window.mode==='whole-slide';
-  const title=fitPortraitText(ctx,page.label,{maxSize:cap?60:50,maxLines:cap?3:2,bold:true});
-  const y=cap?207:top<200?137:145;
+  let title=fitPortraitText(ctx,page.label,{maxSize:cap?60:50,maxLines:cap?3:2,bold:true});
+  if(!cap && title.lines.length>1 && top<220)
+    title=fitPortraitText(ctx,page.label,{maxSize:42,maxLines:2,bold:true});
+  const y=cap?207:top<220?(top+71)/2:145;
   for(const [i,row] of title.lines.entries())text(row,49,y+(i-(title.lines.length-1)/2)*title.size*1.2,ivory);
   if(window.mode==='inset') {
     const b=window.inset, sx=matte.width/1280,sy=matte.height/720;
@@ -140,7 +145,9 @@ export function typesetPortrait(page,index,total,window,cueIndex,active=-1,matte
       for(const [i,row]of credit.lines.entries())text(row,49,415+i*credit.size*1.3,'#C6E1E5');
     }
   }
-  if(active!==-1)mobileLabels(ctx,window,active);
+  // Between two appointments there is no active row, but the legend,
+  // endpoints and the rest of the table must remain on the screen.
+  if(active!==-1||window.mode==='plot')mobileLabels(ctx,window,active);
   const cue=page.cues[cueIndex], {lines,size}=fitPortraitText(ctx,cue.text,{maxSize:46,maxLines:4});
   const origin=cap?862:window.mode==='photograph'?Math.max(951,top+display+36):951;
   for(let j=0;j<page.cues.length;j++){

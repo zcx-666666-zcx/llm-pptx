@@ -75,6 +75,31 @@ function speakerPages(frames,vtt,srt){
   return {title:pages[0].label,pages,durationMs:start};
 }
 
+// Exact playerTemplate output from 7910cdb (v0.4.1). Sixteen feature
+// combinations, in bit order sorter / globe / drive / experiment. Only
+// the checked data travels forward. Never copy script from an input ZIP.
+const previousPlayers=[
+  'b2705128050b6239bc5a60ed34bdcf1d3e2440caefeb34194841604db82a3661',
+  'bfc4b5e09eee32b66363a1d5bf46e1ab6a174e4eee7b71e95c0446ef12ec3234',
+  '9bff982bd49d5789a0078c5bcb9d596a98c5f4e1a543d01afac136753f70374c',
+  'cb8aecb1efd4ca0bb7908a367d38e769c4bdb298784630272f5f679d48560bd9',
+  '44fb01157fe1b01d2aaabf77deec9970f7a241c9c46bab282f9f57398e1cfc41',
+  'ff926e173c5f5fe37d9577ca035c4a6067ad123386464b97bdf1882683746657',
+  '90c1a31a21eec1e4e1ada2202420dce30a4a7480642c57f9ff5653bd0a235262',
+  'e4e8966ce96395c09f684eff5dd92a8729106da21f67821f380a5126c9264201',
+  '734520ca61e1b338a7fcb12608efa1bcb51fae428e9d193726c5c2ca3d7a74f5',
+  '68deb20db849b064821de0cb7c0eea9437f943347b9bf95c0ad97fb564e0756a',
+  '8c62ce6d728a7c3edadec23612ec4499e96ce5473d8567e14dee4d65328eb8bb',
+  '0ebdb8ffd8948cfc89c38314d458e38ab545094ecee089ea701a19e7ca639b7d',
+  '9409934c35bcc562fd8f5f4c7ffaf7943a1260284524157dc07dad3b5d72e8bf',
+  '24a4a7990ee96b7abbf81845ed1fc99ec9c5f9b26c248a94b0c10605721e377e',
+  '925ba072fe3830b023cb930028d6f8c16dc7166aa5dd6b5bb9a2a2fac3dc4ba5',
+  'a67541499258309bdd8802008d93f581d19b5e01aab3349f3f36e5cfa77e29fc'
+];
+function knownPlayer(flags,head,tail){
+  const slot=flags.reduce((mask,f,i)=>f ? mask|(1<<i) : mask,0);
+  return previousPlayers[slot]===createHash('sha256').update(head).update('\0').update(tail).digest('hex');
+}
 const templates=new Map();
 async function readFrames(html){
   const marker='<script type="application/json" id="frames">';
@@ -92,13 +117,11 @@ async function readFrames(html){
   const key=flags.join(',');
   if(!templates.has(key))templates.set(key,playerTemplate(...flags));
   const [head,tail]=await templates.get(key);
-  if(canonical(html.slice(0,at+marker.length))!==canonical(head)||canonical(html.slice(end))!==canonical(tail))
+  const prefix=canonical(html.slice(0,at+marker.length)),suffix=canonical(html.slice(end));
+  if((prefix!==canonical(head)||suffix!==canonical(tail)) && !knownPlayer(flags,prefix,suffix))
     throw Error('播放器模板与当前技能不匹配，请从原稿重新生成观众包');
-  // Preserve the checked data but use a fresh local shell for chapter links.
-  const linked=key+'-chapters';
-  if(!templates.has(linked))templates.set(linked,playerTemplate(...flags,{chapterLinks:true}));
-  const [before,after]=await templates.get(linked);
-  return {frames,player:Buffer.from(before+data+after)};
+  // Chapter links in the local shell select the ordinal among visible pages.
+  return {frames,player:Buffer.from(head+data+tail)};
 }
 
 export async function decodeAudience(bytes){

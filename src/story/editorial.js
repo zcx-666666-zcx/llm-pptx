@@ -2,9 +2,9 @@ import path from 'node:path';
 import { readFile, stat } from 'node:fs/promises';
 import { imageSize } from 'image-size';
 import { z } from 'zod';
-import { sha256 } from './document.js';
+import { sha256, wordSequences, containsSequence } from './document.js';
 import { keywords } from './images.js';
-import { comparisonSeries, chartKinds } from './comparison.js';
+import { chartSeries, chartKinds, tableMeasures } from './comparison.js';
 import { inspectClaims, pickMotion, sceneNames, openingPhase, pictureScene } from './direction.js';
 
 const line = n => z.string().trim().min(1).refine(s => Array.from(s).length <= n, '文字不超过 ' + n + ' 个字符')
@@ -80,7 +80,7 @@ export function applyModelReview(source, review) {
 
 export function reviewTemplate(draft) {
   return { sourceSha256: draft.sourceSha256, pages: draft.pages.map(p => ({
-    blocks: p.blocks, title: p.title, body: p.body, query: '', sources: []
+    blocks: p.blocks, title: p.title, body: p.body, ...(p.flow ? {flow:p.flow} : {}), query: '', sources: []
   })) };
 }
 
@@ -91,6 +91,7 @@ export function applyReview(source, review) {
   if (value.sourceSha256 !== source.sha256) throw Error('编辑脚本属于另一份 Word，需重新核对来源段落');
   const lookup = new Map(source.blocks.map(b => [b.id, b]));
   const warnings = [...source.warnings];
+  const sequences=wordSequences(source);
   const pages = value.pages.map((p, i) => {
     if (i && Array.from(p.title).length > 30) throw Error('第 ' + (i + 1) + ' 页标题不超过 30 个字符');
     const blocks = [...new Set(p.blocks)].map(id => {
@@ -99,10 +100,16 @@ export function applyReview(source, review) {
     });
     if (p.query && !keywords(p.query)) throw Error('请使用 1–3 个简短的配图关键词');
     if ([p.imageId, p.query, p.art].filter(Boolean).length > 1) throw Error('第 ' + (i+1) + ' 页只能指定一种配图方式');
-    const warning = inspectClaims(p, blocks.map(b => b.text).join('\n'), i + 1);
+    const warning = inspectClaims(p, blocks.flatMap(b => b.rows?[b.text,tableMeasures(b.rows)]:[b.text]).join('\n'), i + 1);
     if (warning) warnings.push(warning);
+    const ids=blocks.map(b=>b.id);
+    const groups=sequences.filter(s=>containsSequence(ids,s));
+    const recover=i && !p.flow && (!p.scene||['auto','route'].includes(p.scene)) && groups.length===1 &&
+      !p.art && !p.imageId && !blocks.some(b=>b.rows||b.pictureIds.length) &&
+      ids.every((id,j)=>j===0 || id>ids[j-1]);
     return {
-      ...p, id: i + 1, kind: !i ? 'cover' : i === value.pages.length - 1 ? 'closing' : 'content',
+      ...p, ...(recover?{flow:groups[0].labels}:{}),
+      id: i + 1, kind: !i ? 'cover' : i === value.pages.length - 1 ? 'closing' : 'content',
       selected: blocks.map(b => b.id), notes: [p.notes, ...blocks.map(b => b.text)].filter(Boolean).join('\n'),
       pictures: [...new Set(blocks.flatMap(b => b.pictureIds))],
       tables: blocks.filter(b => b.rows).map(b => b.rows)
@@ -121,7 +128,7 @@ export async function reviewedImage(entry, relativeTo) {
   return { file, source: entry.source, author: entry.credit, origin: 'reviewed', sha256: sha256(bytes), width, height, type };
 }
 
-function tableSlice(rows) {
+export function tableSlice(rows) {
   if (!rows?.length || !rows[0].length) return null;
   const columns = Math.min(rows[0].length, 4);
   const cells = rows.slice(0, 7).map(r => Array.from({ length: columns }, (_, i) => String(r[i] || '')));
@@ -227,7 +234,9 @@ export function composeGeneric(draft, photos) {
     if (!flow && page.flow) warnings.push(`第 ${page.id} 页没有显示指定的流程节点。请为流程单独分配内容页并使用 route`);
     const body = flow?.body ?? (page.body || (!table && page.tables.length ? page.tables[0].slice(0, 2).map(r => r.join(' · ')).join(' — ').slice(0, 80) : ''));
     return { ...page, body, table, hero, flow: flow?.labels, variant, scene: 'word-' + variant,
-      ...(chartKinds.includes(variant) ? {series:comparisonSeries(table.cells)} : {}),
+      ...(asset?.weather && !asset.repriseOf && ['cover','closing'].includes(variant)?{weather:asset.weather}:{}),
+      ...(chartKinds.includes(variant) ? {series:chartSeries(table.cells,variant)} : {}),
+      ...(variant==='agenda'?{dial:true}:{}),
       phase: !pictureScene(effect) ? openingPhase(effect,page.id) : flow ? 0.03 + (i % 16) / 2000 : (0.19 + 0.137 * i) % 1,
       duration: page.motion?.seconds ?? (flow ? 9 : 7) };
   });

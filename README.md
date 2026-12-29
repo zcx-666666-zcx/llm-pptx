@@ -1,25 +1,30 @@
 # llm-pptx · 从 Word 到动态演示
 
-[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-skill.zip)　·　[看一分钟横屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-preview.mp4)　·　[看竖屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-portrait.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
+[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-skill.zip)　·　[看一分钟横屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4)　·　[看竖屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
 
 给一份 Word，先得到可以自己改字、换图的 PowerPoint。定稿后，让动画解释画面里的变化。讲齿轮时，观察小轮转一圈，大轮转了多少。讲星链时，跟着一张海上拍的照片，看信号如何从一颗卫星交给下一颗。
 
-![机械传动示例，依次演示外啮合齿轮、开口带传动、齿轮齿条和曲柄滑块，取自导出影片](docs/demo/mechanics.gif)
+![从雨夜候车厅到阅读室、借阅四步和按实际分钟推进的日程，节选自导出影片](docs/demo/night.gif)
 
 ## 先试一份成品
 
-**[下载五套离线演示合集 · 约 69 MiB](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.0/llm-pptx-0.4.0-showcase.zip)**。全部解压后打开 `index.html`，点「从头连播」可在 4 分 51 秒内看完 35 页。搜「滤纸」直达手冲咖啡的剖面，搜「大轮」再点「互动演示」可从对应页开始操作。切换横竖屏时保留进度。
+**[下载六套离线演示合集 · 约 84 MiB](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-showcase.zip)**。全部解压后打开 `index.html`，点「从头连播」可在 5 分 51 秒内看完 42 页。搜「邻里共读」可以跳到换场时刻，点「互动」可从这一页进入演示。
 
-![五部影片的离线放映厅，可按标题或字幕查找](docs/demo/showcase.jpg)
+**《末班车后的书房》** 把一份带三张表和四个编号段落的 Word 做成 7 页演示。夜读室与数据均为虚构。第 3 页看座位增减，第 5 页观察时钟经过 19:10 到 19:20 的空档。
+
+[下载可直接修改的夜读示例](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-night.zip)　·　[只看互动版](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-night-audience.zip)　·　[查看原文](examples/night/night.md)
+
+**打开完整示例**，把夜读压缩包完整解压后，双击 `夜读/index.html`。点选第 5 页，再点「互动放映」或「排练与字幕」，直接从当页开始。点选「在文件夹中查找」可以看到每份原件的位置。
 
 **只想观看**，下载观众包，解压后在浏览器打开 `player-mobile.html`。想连续看完，按 A。手机上可以直接播放带字幕的 `preview-vertical.mp4`。观看无需安装创作工具。
 
-**想练讲**，下载[五套独立排练页](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-rehearsals.zip)，打开任一主题的 `rehearsal.html`。选页后立即显示该页的静态预览。按「开始排练」看连续动效，或拖动进度条检查转场。这个包修正了下表旧版排练页在暂停选页时显示黑场或上一页的问题，原有示例无需重新下载。
+**想练讲**，下载[六套独立排练页](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-rehearsals.zip)。在任一主题的 `rehearsal.html` 点「静动对照」，播放或拖动进度条，左右移动分隔线。左边是保存的 PPTX，右边是影片的当前帧。
 
 **想改稿**，下载完整示例。打开 `static.pptx` 做修改，先另存一份。`rehearsal.html` 可以对着影片改字幕，`story.pptx` 用于现场放映。另附 Word、原生动画版、两种清晰度的离线网页和视频、匹配的场景及图像出处。
 
 | 示例 | 解压后试一试 | 观众包 | 完整示例 |
 | --- | --- | --- | --- |
+| 末班车后的书房 · 7 页 · 60 秒 | 第 3 页点表格比较前后两列，第 4 页按 C 逐步借书，第 5 页定位各场活动 | [观看](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-night-audience.zip) | [下载](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-night.zip) |
 | 海上的照片如何传回岸上 · 12 页 · 101 秒 | 星链第 6 页按 C 观察波束交接，第 9 页点“试算”改变路径长度 | [观看](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-starlink-audience.zip) | [下载](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-starlink.zip) |
 | 转一圈，能做什么？ · 6 页 · 52 秒 | 第 2 页按 3，拖动小齿轮。第 5 页让连杆推拉滑块，观察两端换向 | [观看](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-mechanics-audience.zip) | [下载](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-mechanics.zip) |
 | 一只包裹的夜班 · 7 页 · 57 秒 | 旋转分拣机。第 3 至 6 页点“对比”，从原表选两行算差值 | [观看](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-dispatch-audience.zip) | [下载](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-dispatch.zip) |
@@ -30,7 +35,19 @@
 
 [星链竖屏视频](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-starlink-vertical.mp4) · [图片与事实来源](docs/demo/starlink-credits.md) · 其他可离线制作的题材有 [水循环和电路](examples/energy/energy.md)、[咖啡店的清晨](examples/coffee/coffee.md)。物流数据为模拟值。星链的距离、速度和机械构造按原理示意。视频由程序合成，无音轨。
 
-星链、机械和物流沿用 0.3.1 的完整示例与观众包。咖啡与自然科学使用 0.4.0 的竖屏取景。以上五份观众包可直接组合。
+星链、机械和物流沿用 0.3.1 的完整示例与观众包。咖啡与自然科学使用 0.4.0 的竖屏取景。五份旧观众包均可与新版夜读示例组合。
+
+![机械传动示例，依次演示外啮合齿轮、开口带传动、齿轮齿条和曲柄滑块，取自导出影片](docs/demo/mechanics.gif)
+
+## 试一次改表和再生成
+
+解压夜读完整示例，把 `static.pptx` 另存为 `修改稿.pptx`。把第 3 页“共读长桌”的改造后座位数从 12 改为 14，保存并关闭。在已安装依赖的项目目录运行下方命令，按实际位置替换路径。
+
+```bash
+npm run story -- refresh "夜读/修改稿.pptx" --scenes "夜读/scenes" --output "交付"
+```
+
+打开新目录里的 `refreshed.pptx`，检查图形、表格、讲稿与结论，再用**新目录**里的 `scenes` 继续排练和制片。只改文字可直接从原场景生成。详见[改表与跨机交接](docs/word-story.md#改表后重画图形)。
 
 ## 用自己的课件制作放映厅
 
@@ -46,7 +63,7 @@ npm run story -- showcase "第一讲/audience.zip" "第二讲/audience.zip" --ti
 
 使用 [Node.js](https://nodejs.org/) 22.16 或更新版本。制作可编辑稿需要 [GenOffice 及其 CLI](https://github.com/genspark-ai/genoffice/releases)。要导出动态媒体，另装含 libx264 的 [FFmpeg 与 ffprobe](https://ffmpeg.org/download.html)。只提取文稿、校对分镜时，安装 Node.js 和项目依赖即可。
 
-**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
+**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
 
 **作为命令行工具使用**　解压到任意工作目录，或克隆仓库。进入含 `package.json` 的目录，运行下面的命令。Windows PowerShell 如限制脚本运行，使用 `npm.cmd` 代替 `npm`。
 
@@ -56,7 +73,13 @@ npm run doctor
 npm run story -- make examples/mechanics/mechanics.docx --review examples/mechanics/review.json --art-dir examples/mechanics/illustrations --offline --mobile --vertical
 ```
 
-新建的 `artifacts/word-story-*/result.json` 会列出成品路径。运行 `doctor` 会分别显示可用阶段。首次安装依赖需要联网，以上机械示例制作阶段可离线完成。无需启动服务或配置模型密钥。
+打开输出目录的 `index.html` 可以逐页预览并找到本次生成的文件。新建的 `artifacts/word-story-*/result.json` 会列出成品路径。运行 `doctor` 会分别显示可用阶段。首次安装依赖需要联网，以上机械示例制作阶段可离线完成。无需启动服务或配置模型密钥。
+
+想用同一份 Word 复现暖色插画、窗上雨滴和借阅流程，可以先只生成静态稿。
+
+```bash
+npm run story -- make examples/night/night.docx --offline --theme warm --art-dir examples/night/illustrations --static-only
+```
 
 在 Codex 中输入下面这段话即可开始处理自己的 Word。
 
@@ -94,7 +117,7 @@ npm run story -- animate "微调后.pptx" --scenes "交付/本次目录/scenes" 
 | 给照片或产品图配版 | `make` 加 `--library "图片目录"` 或 [带署名的图库清单](examples/starlink-film/gallery.json) |
 | 给缺图的页面生成插画 | `extract` 或 `check` 导出配图任务，生图工具按页完成后用 `--art-dir` 读入。[咖啡示例清单](examples/coffee/illustrations/brief.json) |
 | 在线查图 | `make` 加 `--online`，向 Wikimedia 发送简短的关键词。核查作者、许可和画面。默认离线 |
-| 比较 Codex 和 DeepSeek 等模型的分镜 | 按同一份 `review.schema.json` 提交多份 JSON，用 `check`、`compare` 核对段落、数字、遗漏与重复。模型服务由使用者自行选择 |
+| 比较 Codex 和 DeepSeek 等模型的分镜 | 按同一份 `review.schema.json` 提交多份 JSON，用 `check`、`compare` 核对段落、数字、遗漏与重复。需要保留所有原表和编号步骤时加 `--strict`。模型服务由使用者自行选择 |
 | 看星链如何把海上的照片送回岸上 | `npm run story -- demo --mobile --vertical`。12 页，首次下载[登记的图片及地球纹理](examples/starlink-film/assets.json)。缓存完整后可加 `--offline` |
 | 在浏览器中手动编辑和导入 PDF | 完整仓库提供[本地网页工作台](docs/web-workbench.md)。仅该工作台的可选模型功能需要独立配置 |
 
@@ -102,6 +125,6 @@ npm run story -- animate "微调后.pptx" --scenes "交付/本次目录/scenes" 
 
 ## 参与与许可
 
-[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.4.1)
+[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.5.0)
 
 原创部分采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。第 2 条排除 Anthropic 及条款定义的相关主体，第 2(c) 条说明独立用户为自身目的选择工具的范围。该限制与 [OSI 开源定义第 5 条](https://opensource.org/osd)不相符，本项目按**源码公开（source-available）**分发。第三方库、模板与图片遵循[各自的许可和署名](THIRD_PARTY_NOTICES.md)。

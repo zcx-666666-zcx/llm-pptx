@@ -1,4 +1,4 @@
-import {comparisonMatches,chartChoices} from './comparison.js';
+import {comparisonLayout,comparisonMatches,chartChoices} from './comparison.js';
 import {flowNodes} from './canvas.js';
 import {arrivalTime} from './direction.js';
 import {canvasFont} from './composition.js';
@@ -73,11 +73,12 @@ export function plotOrRoute(match,page,size){
   if(scene==='word-route'){
     const route=routeLabels(match.record,page,size);
     if(!route || extras.filter(o=>!route.includes(o)).some(o=>designBounds(o,size).y>330))return;
-    return {mode:'route',box:[0,0,1280,720],top:204,display:406,phase,
+    return {mode:'route',...(match.record.theme==='warm'?{warm:true}:{}),box:[0,0,1280,720],top:204,display:406,phase,
       labels:route.map(o=>o.text.replace(/\s+/gu,' ').trim())};
   }
   const rows=match.table?.rows;
-  if(!rows || rows[0]?.length!==2 || !chartChoices(rows).some(k=>scene==='word-'+k))return;
+  const double=scene==='word-agenda'||scene==='word-paired';
+  if(!rows || rows[0]?.length!==(double?3:2) || !chartChoices(rows).some(k=>scene==='word-'+k))return;
   const obj=page.objects.find(o=>o.id===match.table.id && o.type==='graphicFrame');
   if(!obj || !designBounds(obj,size) || !comparisonMatches(match.record,rows,obj.bounds,size))return;
   // A note, a pasted logo, or a changed unit on the graph must not vanish.
@@ -87,11 +88,15 @@ export function plotOrRoute(match,page,size){
   const box={
     'word-trend':[24,266,658,358],
     'word-share':[16,218,588,412],
+    'word-paired':[690,238,586,384],
+    'word-agenda':[690,238,586,384],
     'word-bars':[694,260,586,376],
     'word-funnel':[694,260,586,376]
   }[scene];
   const display=Math.round(360*box[3]/box[2])*2;
-  return {mode:'plot',kind:scene.slice(5),phase,rows,box,top:204,display};
+  return {mode:'plot',kind:scene.slice(5),phase,rows,box,top:204,display,
+    ...(match.record.theme==='warm'?{warm:true}:{}),
+    ...(scene==='word-agenda'?{intervals:match.record.series.intervals}:{})};
 }
 
 // An extra native picture on a recognized two-column slide is retained
@@ -143,6 +148,7 @@ export function activeLabel(view,progress) {
   }
   if(view.mode!=='plot')return -1;
   const n=view.rows.length-1;
+  if(view.intervals)return view.intervals.findIndex(([a,b])=>t>=a&&t<b);
   if(view.kind!=='trend')return Math.floor(n*t);
   const u=Math.max(0,Math.min(1,(t-.04)/.86));
   return Math.round(u*u*(3-2*u)*(n-1));
@@ -158,7 +164,7 @@ export function mobileLabels(ctx,view,active){
     ctx.fillStyle=color;ctx.textAlign=right?'right':'left';ctx.fillText(text,x,y);
   };
   ctx.save();ctx.textBaseline='middle';
-  const ink='#F0F8FF',accent='#FFCA7B',grey='#A7C3CE';
+  const ink='#F0F8FF',accent='#FFCA7B',grey=view.warm?'#DEC7AD':'#A7C3CE';
   if(view.mode==='route'){
     const n=view.labels.length,h=Math.min(80,288/n),start=765-h*(n-1)/2;
     for(const [i,text]of view.labels.entries()){
@@ -170,18 +176,39 @@ export function mobileLabels(ctx,view,active){
       select({text,x:164,y,w:500,size:now?35:30,color:now?accent:ink,bold:now});
     }
   }else if(view.mode==='plot'){
+    // Plot clips deliberately exclude horizontal editable text. Re-typeset
+    // both keys over the clean graph from the checked, saved table.
+    if(view.kind==='paired' || view.kind==='agenda'){
+      const {table,rowHeight,base,end}=comparisonLayout(view.rows.length-1,view.kind);
+      const [left,up,w,h]=view.box,x=v=>(v-left)*720/w;
+      const y=view.top+(table.y+rowHeight/2-up)*view.display/h;
+      if(view.kind==='paired'){
+        for(const i of [0,1])select({text:view.rows[0][1+i],x:x(base+30+235*i),y,w:233,
+          size:27,bold:true,color:i?'#9B3C1C':'#143C43'});
+      }else{
+        select({text:view.rows[1][1],x:x(base),y,w:200,size:27,color:ink,bold:true});
+        select({text:view.rows.at(-1)[2],x:x(end),y,w:200,size:27,color:ink,bold:true,right:true});
+      }
+    }
     const start=view.top+view.display+12,h=Math.min(54,(918-start)/view.rows.length);
     for(const [i,row]of view.rows.entries()){
-      const y=start+h*(i+.5),now=i===active+1;
+      const y=start+h*(i+.5),now=i>0 && i===active+1;
       const color=now?accent:i?ink:grey,size=Math.min(i?31:25,Math.floor(h*.75));
-      if(now){ctx.fillStyle='#224451';ctx.fillRect(32,y-h/2,656,h);ctx.fillStyle=accent;ctx.fillRect(32,y-h/2,5,h);}
+      if(now){ctx.fillStyle=view.warm?'#5C3E26':'#224451';ctx.fillRect(32,y-h/2,656,h);ctx.fillStyle=accent;ctx.fillRect(32,y-h/2,5,h);}
       const pie=i>0 && view.kind==='share';
       if(pie){
         ctx.beginPath();ctx.arc(63,y,7,0,Math.PI*2);
         ctx.fillStyle=['#55DACF','#C6E5F0','#FF9B50','#789CCF','#BFAADE','#F8D778'][i-1];ctx.fill();
       }
-      select({text:row[0],x:pie?85:52,y,w:276,size,color,bold:now});
-      select({text:row[1],x:665,y,w:289,size,color,right:true,bold:now});
+      if(row.length===3){
+        select({text:row[0],x:50,y,w:195,size,color,bold:now});
+        for(const j of [1,2]){
+          select({text:row[j],x:245+210*j,y,w:195,size,color,right:true,bold:now});
+        }
+      }else{
+        select({text:row[0],x:pie?85:52,y,w:276,size,color,bold:now});
+        select({text:row[1],x:665,y,w:289,size,color,right:true,bold:now});
+      }
     }
   }
   ctx.restore();

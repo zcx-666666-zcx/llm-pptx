@@ -83,6 +83,48 @@ async function check(name,width,height,touch) {
   }
   const markers=p.locator('#marks button'),n=await markers.count();
   const info={name,width,height,touch,movie,markers:n,snapped:false,entryChecked:true};
+  if(!movie) {
+    assert(await el('compare').isHidden() && await el('divider').isHidden());
+  } else {
+    assert.equal(await el('compare').count(),1,'影片版缺少静动对照');
+    await click(el('compare'));
+    assert.equal(await el('compare').getAttribute('aria-pressed'),'true');
+    await checkEntry(index);
+    // Paused cuts must not compare to the previous slide or a black frame.
+    assert(await el('divider').isHidden());
+    const probe=page.startMs+Math.floor(page.durationMs*.56);
+    await el('progress').evaluate((e,t)=>{e.value=t;e.dispatchEvent(new Event('input'));},probe);
+    await p.waitForFunction(()=>!document.querySelector('#film').seeking);
+    const handle=el('divider');
+    await handle.waitFor({state:'visible'});
+    await handle.evaluate(e=>e.scrollIntoView({block:'center'}));
+    const b=await handle.boundingBox(),y=b.y+b.height/2;
+    if(touch)await p.touchscreen.tap(b.x+b.width*.71,y);
+    else {
+      await p.mouse.move(b.x+b.width*.50,y);await p.mouse.down();
+      await p.mouse.move(b.x+b.width*.71,y,{steps:7});await p.mouse.up();
+    }
+    info.split=Number(await handle.inputValue());
+    assert(Math.abs(info.split-71)<=3,'左右对照没有跟随手指或鼠标');
+    if(!touch) {
+      await p.keyboard.press('ArrowLeft');
+      assert.equal(Number(await handle.inputValue()),info.split-1);
+    }
+    assert.equal(Number(await el('progress').inputValue()),probe);
+    assert.equal(await el('label').textContent(),draft.pages[index].label);
+    assert(await el('film').isVisible() && await el('shot').isVisible());
+    assert.match(await el('shot').evaluate(e=>getComputedStyle(e).clipPath),/inset/);
+    assert.match(await handle.getAttribute('aria-valuetext'),/静态稿.*影片/);
+    assert.equal(await el('film').evaluate(v=>v.paused),true);
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth)<=width+1);
+    await p.screenshot({path:join(dir,name+'-compare.jpg'),fullPage:true,quality:90});
+    await click(el('play'));
+    await p.waitForFunction(start=>Number(document.querySelector('#progress').value)>start+230,probe);
+    await click(el('play'));assert(await handle.isVisible());
+    await click(el('compare'));
+    assert(await el('shot').isHidden() && await handle.isHidden());
+    await click(p.locator('#pages button').nth(index));await checkEntry(index);
+  }
   const inputs=p.locator('#lines input');
   for(let i=0;i<n;i++){
     await click(markers.nth(i));
@@ -129,7 +171,9 @@ async function check(name,width,height,touch) {
   const first=p.locator('#lines textarea').first(),text='测试讲解与字幕同步。';
   await first.fill(text);await click(p.locator('#lines .jump').first());
   assert.equal(await el('live').textContent(),text);
-  if(!touch) {
+  // Also verify touch activation. Opening the editor alone does not guarantee that
+  // a download or a second pass works at narrow viewport widths.
+  {
     const expected=structuredClone(draft);expected.pages[index].cues[0].text=text;
     for(const key of ['save','srt','vtt']){
       const [download]=await Promise.all([p.waitForEvent('download'),click(el(key))]);

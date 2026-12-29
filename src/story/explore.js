@@ -1,4 +1,4 @@
-import {chartKinds,comparisonSeries,chartChoices} from './comparison.js';
+import {chartKinds,chartSeries,chartChoices} from './comparison.js';
 
 // A graph gets the cells of the *saved* table. A physics exercise is offered
 // only for the explicit symmetric two-leg calculation on a visible slide.
@@ -16,8 +16,14 @@ export function exploration(scene,text,table) {
     return {kind:'signal',km:n};
   }
   if(!table || !chartKinds.some(k=>scene==='word-'+k))return;
-  const data=comparisonSeries(table.rows);
+  const data=chartSeries(table.rows,scene.slice(5));
   if(!data||!chartChoices(table.rows).some(k=>scene==='word-'+k))return;
+  if(data.kind==='agenda')return {kind:'compare',labels:data.labels,values:data.values,
+    metric:'各项活动持续多久？',suffix:' 分钟',hint:'从结束时刻减去开始时刻。未排活动的时间不计入时长。'};
+  if(data.kind==='paired')return {kind:'compare',paired:true,
+    labels:data.labels.flatMap(s=>data.heading.map(h=>s+' · '+h)),
+    values:data.left.flatMap((n,i)=>[n,data.values[i]]),points:data.percent,
+    metric:data.heading.join(' 与 '),hint:'先选同一行的两个数值，也可以换行比较。'};
   return {kind:'compare',labels:data.labels,values:data.values,metric:data.metric,
     points:data.percent || /[%％]/u.test(data.metric)};
 }
@@ -27,7 +33,7 @@ export function exploration(scene,text,table) {
 export function difference(model,a,b) {
   const scaled=i=>Math.round(model.values[i]*10000);
   const value=(scaled(b)-scaled(a))/10000;
-  return (value>0?'+':value<0?'−':'')+Math.abs(value)+(model.points?' 个百分点':'');
+  return (value>0?'+':value<0?'−':'')+Math.abs(value)+(model.points?' 个百分点':model.suffix||'');
 }
 
 // The paths are a time diagram. The second half can be longer than the
@@ -44,14 +50,14 @@ export function mountExperiment(d,model,reduce) {
   };
   const signal=model.kind==='signal';
   by('experimentTitle').textContent=signal?'信号要飞多久？':model.metric;
-  by('experimentKind').textContent=signal?'空间传播 · 改动距离试一试':'表中数值 · 选择两行比较';
-  by('experimentHint').textContent=signal?'只算上行与下行的传播时间。按光速约 30 万公里/秒估算，未计入排队、处理和地面网络。':'比较行减去基准行，条形从零起算。'+(model.points?'百分数之间的差以百分点表示。':'数值单位沿用原表。');
+  by('experimentKind').textContent=signal?'空间传播 · 改动距离试一试':model.paired?'表中数值 · 比较两列':'表中数值 · 选择两行比较';
+  by('experimentHint').textContent=signal?'只算上行与下行的传播时间。按光速约 30 万公里/秒估算，未计入排队、处理和地面网络。':(model.hint||'比较行减去基准行，条形从零起算。')+(model.points?'百分数之间的差以百分点表示。':model.suffix?'':'数值单位沿用原表。');
   const plot=by('experimentPlot'),controls=by('pair');
   plot.replaceChildren();controls.replaceChildren();
   const inputs=[];
   for(let i=0;i<2;i++){
     const group=make('label','',controls);
-    make('span',signal?['上行','下行'][i]:['基准行','比较行'][i],group);
+    make('span',signal?['上行','下行'][i]:model.paired?['基准值','比较值'][i]:['基准行','比较行'][i],group);
     const input=make(signal?'input':'select','',group);
     if(signal){
       input.type='range';input.min='100';input.max='2000';input.step='1';
@@ -99,7 +105,7 @@ export function mountExperiment(d,model,reduce) {
         {left:'100%',opacity:0}],{duration:Math.max(1000,step.ms*770),iterations:Infinity,easing:'linear'});
     }else{
       result.textContent=difference(model,a,b);
-      const display=i=>model.values[i]+(model.points?'%':'');
+      const display=i=>model.values[i]+(model.points?'%':model.suffix||'');
       formula.textContent=display(b)+' − '+display(a);
       for(const [j,line] of lines.entries()){
         const n=j?b:a;
@@ -111,7 +117,7 @@ export function mountExperiment(d,model,reduce) {
   }
   const reset=()=>{
     inputs[0].input.value=String(signal?model.km:0);
-    inputs[1].input.value=String(signal?model.km:model.values.length-1);
+    inputs[1].input.value=String(signal?model.km:model.paired?1:model.values.length-1);
     draw();
   };
   by('experimentSwap').onclick=()=>{

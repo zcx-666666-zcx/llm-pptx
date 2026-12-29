@@ -653,12 +653,15 @@ test('the offline presenter seeks a page without advancing, scrubs the native en
     createElement(tag){const el=new Element();if(tag==='video')videos.push(el);return el;}
   };
   const slide={video:'video',label:'可回看',page:1,layers:[{x:0.25,y:0.25,w:0.5,h:0.25,at:2500,duration:920,effect:'fade'}]};
-  document.getElementById('frames').textContent=JSON.stringify([slide,{...slide,page:2}]);
+  // A hidden slide leaves a gap. #slide=2 targets the second visible
+  // slide, which is slide 3 in the source presentation.
+  document.getElementById('frames').textContent=JSON.stringify([slide,{...slide,page:3,label:'第三页'}]);
   runInNewContext(source.match(/<script id="controls">([\s\S]+?)<\/script>/)[1],{
-    document,Image:Element,matchMedia:()=>({matches:false}),queueMicrotask,clearTimeout,setTimeout,
+    document,location:{hash:'#slide=2'},Image:Element,matchMedia:()=>({matches:false}),queueMicrotask,clearTimeout,setTimeout,
     requestAnimationFrame:cb=>{tick=cb;return 1;},cancelAnimationFrame(){}});
   await new Promise(r=>setImmediate(r));
   const slider=elements.get('seek'),video=videos[0];
+  assert.equal(elements.get('chapter').textContent,'第三页');
   assert.equal(video.paused,false);
   assert.equal(Number(slider.max),8000);
   slider.value='3100';slider.oninput();

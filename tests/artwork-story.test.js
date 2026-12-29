@@ -41,6 +41,40 @@ test('the offline photo essay requests four compositions and reserves its cutawa
   assert.equal(guide.match(/OpenAI Image/g).length,4);assert(!guide.includes(folder));
 });
 
+test('weather stays inside a reviewed region, follows its fingerprinted image and returns to the same frame',async t=>{
+  const dir=await copyBrief(t),list=artworkPlan(original);
+  const pic=path.join(folder,'01.png'),task=list.tasks[0],data=await readFile(pic);
+  await copyFile(pic,path.join(dir,'01.png'));
+  const apply=async()=>{await writeFile(path.join(dir,'brief.json'),JSON.stringify(list));return generatedArt(original,dir);};
+  const area=[.48,.03,.46,.78];
+  task.weather={kind:'rain',area};
+  await assert.rejects(apply(),/sha256/);
+  task.sha256=sha256(data);
+  for(const weather of [{kind:'rain',area:[0,.5,1,.6]},{kind:'rain',area,lights:Array(8).fill([.4,.2])},
+    {kind:'rain',area,file:'hidden.txt'},{kind:'glass',area,water:area},{kind:'magic',area}]){
+    task.weather=weather;
+    await assert.rejects(apply(),/天气/);
+  }
+  for(const kind of ['rain','glass']){
+    task.weather={kind,area,...(kind==='rain'?{water:[.55,.71,.3,.08]}:{})};
+    const {selected,warnings}=await apply();
+    const photos={records:original.pages.map(p=>({asset:selected.get(p.id),more:[]})),warnings};
+    const p=composeGeneric(original,photos).pages[0];
+    assert.equal(p.weather.kind,kind);
+    const draw=await photoScene(p,pic,.5);
+    const sample=t=>Buffer.from(draw(t).data());
+    const frame=sample(.125),second=sample(.46);
+    assert.deepEqual(frame,sample(1.125));
+    let changed=0;
+    for(let i=0;i<frame.length;i+=4){
+      const x=(i/4)%640;
+      if(x<260)assert.equal(frame[i],second[i]);
+      else if(Math.abs(frame[i]-second[i])>9)changed++;
+    }
+    assert(changed>180,'visible drops must move in the region');
+  }
+});
+
 test('changing the Word source, page order or artwork requires a new match',async t=>{
   const other={...original,sourceSha256:'0'.repeat(64)};
   await assert.rejects(generatedArt(other,folder),/不一致/);

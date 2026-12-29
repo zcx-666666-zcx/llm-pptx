@@ -11,6 +11,7 @@ import { businessChart } from './charts.js';
 import { conveyor,solar,circuit,water,daybreak } from './principles.js';
 import {driveNames, driveFor} from './mechanics.js';
 import {createDrive} from './drive.js';
+import {paperRoute} from './folio.js';
 import {brew} from './brew.js';
 
 const {sin, cos, abs, PI, sqrt} = Math;
@@ -325,6 +326,7 @@ function routeShot(c,page,image) {
 }
 
 export async function directedScene(page,assets,maps,scale=1.5) {
+  if(page.variant==='route' && page.theme==='warm' && !assets[page.id]?.file)return paperRoute(stage(scale).ctx,page);
   if (driveNames.includes(page.variant)) {
     const drive=driveFor(page);
     if(drive?.kind!==page.variant)throw Error('机构场景与可见文字不匹配');
@@ -335,7 +337,7 @@ export async function directedScene(page,assets,maps,scale=1.5) {
   switch (page.variant) {
     case 'count': return countShot(ctx,page,Boolean(assets[page.id]));
     case 'bars': return barsShot(ctx,page);
-    case 'trend': case 'share': case 'funnel': return businessChart(ctx,page);
+    case 'paired': case 'agenda': case 'trend': case 'share': case 'funnel': return businessChart(ctx,page);
     case 'conveyor': return conveyor(ctx,page);
     case 'brew': return brew(ctx);
     case 'solar': return solar(ctx);
@@ -571,12 +573,13 @@ function barsShot(c,page) {
   const {base,end,centers,rowHeight}=comparisonLayout(values.length);
   const max=Math.max(...values);
   if (values.some(v=>!Number.isFinite(v)||v<0) || !Number.isFinite(max) || max<=0) throw Error('表格标尺无效');
+  const warm=page.theme==='warm';
   const barHeight=Math.round(rowHeight*0.40);
-  fill(c,'#F2F5F6');
+  fill(c,warm?'#FAF2E5':'#F2F5F6');
   const tips=values.map(v=>base+v/max*(end-base));
   for (const [i,y] of centers.entries()) {
-    fill(c,'#DAE4E9',base,y-barHeight/2,end-base,barHeight);
-    fill(c,gradient(c,[base,0,end,0],[[0,'#092F47'],[1,'#247695']]),base,y-barHeight/2,tips[i]-base,barHeight);
+    fill(c,warm?'#E6D9C7':'#DAE4E9',base,y-barHeight/2,end-base,barHeight);
+    fill(c,gradient(c,[base,0,end,0],warm?[[0,'#163A31'],[1,'#4A7968']]:[[0,'#092F47'],[1,'#247695']]),base,y-barHeight/2,tips[i]-base,barHeight);
     if (!values[i]) line(c,[[base,y-7],[base,y+7]],'#0B5069',2);
   }
   return loop(c.canvas,(ctx,t)=>{

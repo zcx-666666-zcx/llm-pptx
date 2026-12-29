@@ -2,6 +2,7 @@ import path from 'node:path';
 import {lstat,mkdir,readFile,readdir,realpath} from 'node:fs/promises';
 import {sha256} from './document.js';
 import {keyQuantity,reviewedImage} from './editorial.js';
+import {weatherSpec} from './weather.js';
 import {illustrationTopic} from './images.js';
 import {two,writeJSON} from './run.js';
 
@@ -70,6 +71,12 @@ export async function generatedArt(draft,input) {
     if(hash!==undefined && hash!==item.sha256)throw Error('生成图已变化，请核对 '+t.filename);
     if(used.has(item.sha256))warnings.push(`第 ${t.page} 页与前页使用相同生成图，请核对是否需要重复`);
     used.add(item.sha256);
+    const {weather}=list.tasks[i];
+    if(weather!==undefined) {
+      if(!hash)throw Error('天气图层必须绑定已核对图片的 sha256');
+      if(t.page!==1 && draft.pages[t.page-1]?.kind!=='closing')throw Error('天气图层只适用于封面和结尾横幅');
+      item.weather=weatherSpec(weather);
+    }
     selected.set(t.page,{...item,origin:'generated',title:'第 '+t.page+' 页配图'});
     pictures.splice(pictures.indexOf(matches[0]),1);
   }

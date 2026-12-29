@@ -13,8 +13,8 @@ import {exploration,difference,signalEstimate} from '../src/story/explore.js';
 import {captionDraft,phrases,rehearsal,saveCaptions,validateCaptions,subtitleFile,loadCaptions} from '../src/story/captions.js';
 import {portraitWindow,fitPortraitText,typesetPortrait} from '../src/story/portrait.js';
 import {editorialWindow} from '../src/story/reflow.js';
-import {inlineData} from '../src/story/player.js';
-import {comparisonLayout,comparisonSeries} from '../src/story/comparison.js';
+import {inlineData,topicCues} from '../src/story/player.js';
+import {comparisonLayout,comparisonSeries,chartSeries} from '../src/story/comparison.js';
 import {routeLabels,activeLabel} from '../src/story/reflow.js';
 import {countMatches} from '../src/story/direction.js';
 import {audienceZip,audienceCredits} from '../src/story/audience.js';
@@ -180,6 +180,83 @@ test('portrait graph follows the active observation and retains all cells or the
   assert.equal(portraitWindow(m,p,false,size).mode,'whole-slide');
 });
 
+test('time seeks, gaps, manual row comparisons and three-column mobile labels follow the saved schedule',()=>{
+  const pair=[['组','计划（人）','实际（人）'],['甲','18','20'],['乙','16','16'],['丙','4','0']];
+  const agenda=[['活动','开始','结束'],['选书','18:00','18:30'],['借阅','18:40','19:30'],['归还','19:30','20:00']];
+  for(const [rows,kind] of [[pair,'paired'],[agenda,'agenda']]){
+    const deck=fixture(),p=deck.plan.slides[0],size=deck.plan.size,m=deck.matches[0];
+    const scene='word-'+kind,grid=comparisonLayout(3,kind).table;
+    m.record={scene,phase:0,duration:12,series:chartSeries(rows,kind)};
+    m.table={id:'tb',rows};
+    p.objects=[...p.objects.slice(0,2),{id:'tb',type:'graphicFrame',text:rows.flat().join(' '),bounds:grid},
+      obj(rows[1][1],255),obj(rows[3][2],256)];
+    const view=portraitWindow(m,p,false,size);
+    assert.equal(view.mode,'plot');
+    assert.deepEqual(view.rows,rows);
+    const {timeline,marks}=captionDraft(deck),draft=timeline.pages[0];
+    for(const i of [-1,0,1,2])assert.equal(typesetPortrait(draft,0,3,view,0,i).height,1280);
+    const portrait=typesetPortrait(draft,0,3,view,0,0).getContext('2d');
+    const pixels=portrait.getImageData(90,218,540,67).data;
+    const count=(from,to)=>Array.from(pixels).filter((v,i)=>i%4===3&&v>128&&
+      i/4%540>=from && i/4%540<to).length;
+    assert(count(0,210)>32 && count(300,540)>32,'both legend labels should be visible over the clean movie');
+    assert(keepTogether('改造前 8',' 座'));
+    for(const phase of [0,.37,.86]){
+      const cues=topicCues({...m.record,phase},m.table,grid,size);
+      assert.equal(cues.times.length,3);
+      cues.times.forEach((ms,i)=>assert.equal(activeLabel({...view,phase},ms/12000),i));
+    }
+    const data=exploration(scene,'',m.table);
+    if(kind==='agenda'){
+      assert.deepEqual(data.values,[30,50,30]);
+      const pause=typesetPortrait(draft,0,3,view,1,-1).getContext('2d');
+      const table=pause.getImageData(43,view.top+view.display+21,627,212).data;
+      let light=0;
+      for(let i=0;i<table.length;i+=4)if(table[i]>165&&table[i+1]>165&&table[i+2]>155)light++;
+      assert(light>300,'the table and endpoints must survive a gap without highlighting a row');
+      assert.equal(difference(data,0,1),'+20 分钟');
+      assert.deepEqual([.18,.27,.36,.92].map(t=>activeLabel(view,t)),[0,-1,1,2]);
+      assert.deepEqual(marks[0].map(m=>m.atMs),[0,3000,4000,9000]);
+      assert.match(marks[0][1].label,/空档/);
+      assert.ok(draft.cues.some(c=>c.atMs===4000 && c.text.includes('借阅')));
+    }else{
+      assert.equal(difference(data,0,1),'+2');
+      assert.equal(difference(data,4,5),'−4');
+      assert.deepEqual(draft.cues.map(c=>c.atMs),[0,4000,8000]);
+    }
+    assert(!draft.cues.some(c=>/undefined|NaN/.test(c.text)));
+    p.objects.push(obj('新增已核准的注释',418));
+    assert.equal(portraitWindow(m,p,false,size).mode,'whole-slide');
+  }
+});
+
+test('a complete pass through single values speaks each saved row and keeps the simulation qualifier',()=>{
+  const deck=fixture(),p=deck.plan.slides[0],m=deck.matches[0];
+  const rows=[['星期','到访人数'],['周一','18'],['周二','22'],['周三','32']];
+  m.record={scene:'word-bars',phase:.00125,duration:8,series:comparisonSeries(rows)};
+  m.table={id:'tb',rows};
+  p.objects=[p.objects[0],obj('周三的模拟到访人数最多。',120),
+    {id:'tb',type:'graphicFrame',text:rows.flat().join(' '),bounds:comparisonLayout(3,'bars').table},obj('到访人数',256)];
+  const {timeline,marks}=captionDraft(deck),cues=timeline.pages[0].cues;
+  assert.deepEqual(cues.map(c=>c.atMs),marks[0].map(m=>m.atMs));
+  assert.equal(cues.length,3);
+  for(const [i,c]of cues.entries()){
+    assert(c.text.includes(rows[i+1][0])&&c.text.includes(rows[i+1][1])&&c.text.includes('模拟到访人数'));
+  }
+});
+
+test('a schedule break shorter than one subtitle is mentioned without flashing a separate cue',()=>{
+  const deck=fixture(),p=deck.plan.slides[0],m=deck.matches[0];
+  const rows=[['活动','开始','结束'],['选书','18:00','18:30'],['借阅','18:30','19:10'],['自习','19:20','21:30']];
+  m.record={scene:'word-agenda',phase:0,duration:12,series:chartSeries(rows,'agenda')};
+  m.table={id:'tb',rows};
+  p.objects=[...p.objects.slice(0,2),{id:'tb',type:'graphicFrame',text:rows.flat().join(' '),bounds:comparisonLayout(3,'agenda').table},
+    obj('18:00',255),obj('21:30',256)];
+  const {timeline}=captionDraft(deck);
+  assert.equal(timeline.pages[0].cues.length,3);
+  assert.match(timeline.pages[0].cues[1].text,/借阅.*10 分钟/);
+  assert.doesNotThrow(()=>validateCaptions(timeline,timeline));
+});
 test('portrait route preserves the physical order, ignores hidden labels and does not dictate them twice',()=>{
   const deck=fixture(),p=deck.plan.slides[0],size=deck.plan.size;
   const m=deck.matches[0];m.record={scene:'word-route',phase:0,duration:9,flowCount:3};
@@ -190,6 +267,11 @@ test('portrait route preserves the physical order, ignores hidden labels and doe
   assert.deepEqual([.2,.5,.81].map(t=>activeLabel(view,t)),[0,1,2]);
   assert(!captionDraft(deck).timeline.pages[0].cues.some(c=>/分拣/.test(c.text)));
   assert.deepEqual(captionDraft(deck).marks[0].slice(0,3).map(m=>m.label),view.labels);
+  m.record.flowLabels=view.labels;
+  p.objects[1].text='先登记订单。最后核对出库数量。';
+  const timed=captionDraft(deck);
+  assert.deepEqual(timed.timeline.pages[0].cues.map(c=>c.text),['先登记订单。','分拣','最后核对出库数量。']);
+  assert.deepEqual(timed.timeline.pages[0].cues.map(c=>c.atMs),timed.marks[0].slice(0,3).map(m=>m.atMs));
   tags[0].hidden=true;
   assert.equal(routeLabels(m.record,p,size),undefined);
   assert.equal(portraitWindow(m,p,false,size).mode,'whole-slide');

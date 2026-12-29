@@ -13,6 +13,7 @@ import { arrivalTime } from './direction.js';
 import { createDrive, drivePose } from './drive.js';
 import { createHandwheel } from './handwheel.js';
 import { exploration, difference, signalEstimate, mountExperiment } from './explore.js';
+import { chartSeries } from './comparison.js';
 
 const img = (canvas, type = 'png') =>
   'data:image/' + type + ';base64,' + canvas.toBuffer('image/' + type, 90).toString('base64');
@@ -85,14 +86,17 @@ export function topicCues(record,table,box,size) {
   }
   if(!table || !box || !size || table.rows.length<2)return;
   const n=table.rows.length-1;
+  const intervals=scene==='word-agenda'?chartSeries(table.rows,'agenda')?.intervals:null;
+  if(scene==='word-agenda' && !intervals)return;
   if(scene==='word-trend' && n<2)return;
   const times=Array.from({length:n},(_,j)=>{
+    if(intervals)return ms((intervals[j][0]+intervals[j][1])/2);
     if(scene!=='word-trend')return ms((j+.64)/n);
     const progress=j/(n-1);
     const u=.5-Math.sin(Math.asin(1-2*progress)/3);
     return ms(.04+.86*u);
   });
-  return {kind:'table',times,phase,rect:[box.x/size.width,box.y/size.height,box.w/size.width,box.h/size.height]};
+  return {kind:'table',times,phase,...(intervals?{intervals}:{}),rect:[box.x/size.width,box.y/size.height,box.w/size.width,box.h/size.height]};
 }
 
 function visible(o,size) {
@@ -130,16 +134,8 @@ export function readableSlide(page,label,size,table) {
   return Array.from(lines).join('\n\n').slice(0,2400);
 }
 
-export async function playerTemplate(with3d,withGlobe=false,withDrive=false,withExperiment=false,{chapterLinks=false}={}) {
-  let base=await readFile(new URL('./player.html',import.meta.url),'utf8');
-  if(chapterLinks){
-    const entry=/^go\(0\);$/m;
-    if(!entry.test(base))throw Error('播放器模板缺少起始页');
-    // The fragment selects the ordinal among visible pages, even when the
-    // original deck had hidden slides. Nothing else is read from the URL.
-    base=base.replace(entry,()=>String.raw`const first = Number(/^#slide=([1-9]\d?)$/.exec(location.hash)?.[1]);
-go(first<=slides.length ? first-1 : 0);`);
-  }
+export async function playerTemplate(with3d,withGlobe=false,withDrive=false,withExperiment=false) {
+  const base=await readFile(new URL('./player.html',import.meta.url),'utf8');
   const license=await readFile(new URL('../../LICENSE',import.meta.url),'utf8');
   if(license.includes('-->')) throw Error('许可文本不能直接放入 HTML 注释');
   const viewCode=[...(with3d?[sorterFaces,createViewport]:[]),...(withGlobe?[orbitProjector,createGlobe]:[]),

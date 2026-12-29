@@ -7,6 +7,7 @@ import {writeJSON} from './run.js';
 import {routeLabels,plotOrRoute,activeLabel} from './reflow.js';
 import {sha256} from './document.js';
 import {keepTogether} from './layout.js';
+import {chartKinds} from './comparison.js';
 
 const plain=t=>t.replace(/\s+/gu,' ').trim().replace(/([\p{Script=Han}，。？！；：]) (?=[\p{Script=Han}，。？！；：])/gu,'$1');
 const cost=t=>Array.from(t).reduce((a,c)=>a+(/[\x00-\x7F]/u.test(c)?.56:1),0);
@@ -103,12 +104,12 @@ export function rehearsalMarks(item,page,size) {
   const duration=record.duration*1000,frames=record.duration*24;
   if(view){
     const marks=[];
-    let previous=-1;
+    let previous=null;
     for(let frame=0;frame<frames;frame++){
       const index=activeLabel(view,frame/frames);
       if(index===previous)continue;
       previous=index;
-      const label=view.mode==='route'?view.labels[index]:view.rows[index+1].join(' · ');
+      const label=view.mode==='route'?view.labels[index]:index<0?'日程空档':view.rows[index+1].join(' · ');
       // A subtitle at this millisecond first appears on this frame.
       marks.push({atMs:Math.floor(1000*frame/24),label:plain(label)});
     }
@@ -122,6 +123,61 @@ export function rehearsalMarks(item,page,size) {
     atMs:Math.min(duration-1,Math.max(0,t)),
     label:plain(labels?.[i]||table?.rows[i+1]?.join(' · ')||'')
   })).filter(m=>m.label && Number.isFinite(m.atMs)).sort((a,b)=>a.atMs-b.atMs);
+}
+
+// Use cells read back from the saved slide and only a complete pass, in
+// order. A short interval or a mid-cycle start keeps the speaker's prose.
+function tableSpeech(item,marks,durationMs,blocks) {
+  if(!item.table || !chartKinds.some(k=>item.record.scene==='word-'+k))return;
+  const [head,...rows]=item.table.rows;
+  const agenda=item.record.scene==='word-agenda';
+  const single=!agenda && item.record.scene!=='word-paired';
+  if(single && head.length!==2)return;
+  const data=marks.filter(m=>m.label!=='日程空档');
+  if(data.length!==rows.length || data[0]?.atMs!==0 ||
+      rows.some((r,i)=>plain(r.join(' · '))!==data[i].label))return;
+  const value=(h,v)=>{
+    const unit=h.match(/^(.+?)[（(]([^()（）]+)[)）]$/u);
+    if(!unit)return h+' '+v;
+    const suffix=/^[%％]$/u.test(unit[2]) && /[%％]$/u.test(v)?'':unit[2];
+    return unit[1].trim()+' '+v+(/^[a-z]/iu.test(suffix)?' ':'')+suffix;
+  };
+  const cues=[];
+  const metric=single && blocks.some(b=>b.text.includes('模拟'+head[1]))?'模拟'+head[1]:head[1];
+  for(const [i,m] of marks.entries()){
+    const j=data.indexOf(m);
+    const available=(marks[i+1]?.atMs??durationMs)-m.atMs;
+    if(j<0 && available<800)continue;
+    const [label,a,b]=rows[j]||[];
+    let text=j<0?'日程空档':agenda?label+'　'+a+'–'+b:
+      single?label+'　'+value(metric,a):
+      label+'　'+value(head[1],a)+' → '+value(head[2],b);
+    // An actual break may be shorter than the reading time of a cue.
+    // Attach its duration to the preceding interval instead of flashing
+    // a word or extending the active row through the break.
+    if(agenda && j>=0 && marks[i+1]?.label==='日程空档' && marks[i+2]?.atMs-marks[i+1].atMs<800){
+      const {starts,ends}=item.record.series;
+      const gap=starts[j+1]-ends[j];
+      if(gap>0)text+='　间隔 '+gap+' 分钟';
+    }
+    if(available<800 || cost(text)>Math.min(40,available/85) || text.length>100 ||
+        /[\u0000-\u001F\u007F]/u.test(text))return;
+    cues.push({atMs:m.atMs,text});
+  }
+  return {cues,fallback:false};
+}
+
+function routeSpeech(item,marks,blocks,durationMs){
+  const labels=item.record.flowLabels;
+  if(!Array.isArray(labels) || labels.length<3 || marks[0]?.atMs!==0 ||
+      labels.some((s,i)=>plain(s)!==marks[i]?.label))return;
+  const text=blocks.flatMap(b=>phrases(b.text));
+  if(text.length && (text.length!==2 || !/先|开始|第一步|\bfirst\b/iu.test(text[0]) ||
+     !/最后|最终|离开时|结束时|\bfinally\b/iu.test(text[1])))return;
+  const cues=labels.map((s,i)=>({atMs:marks[i].atMs,
+    text:(i===0?text[0]:i===labels.length-1?text[1]:null)||plain(s)}));
+  if(cues.some((c,i)=>(cues[i+1]?.atMs??durationMs)-c.atMs<Math.max(850,cost(c.text)*85)))return;
+  return {cues,fallback:false};
 }
 
 export function captionDraft({sourceSha256,plan,matches},{optional=false}={}) {
@@ -138,10 +194,13 @@ export function captionDraft({sourceSha256,plan,matches},{optional=false}={}) {
     }
     const label=plain(pageLabel(page,plan.size,item.record));
     const durationMs=duration*1000;
-    const {cues,fallback}=pace(spoken(page,item,plan.size,label),label,durationMs);
+    const actions=rehearsalMarks(item,page,plan.size);
+    const blocks=spoken(page,item,plan.size,label);
+    const {cues,fallback}=tableSpeech(item,actions,durationMs,blocks) ||
+        routeSpeech(item,actions,blocks,durationMs) || pace(blocks,label,durationMs);
     if(fallback)warnings.push({slide:item.page,message:'本页文字过密，字幕只保留页标题。可在排练页另写讲解。'});
     pages.push({page:item.page,startMs,durationMs,label,cues});
-    marks.push(rehearsalMarks(item,page,plan.size));
+    marks.push(actions);
     startMs+=durationMs;
   }
   if(!pages.length){

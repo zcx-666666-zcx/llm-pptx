@@ -5,6 +5,7 @@ import { two, writeJSON } from './run.js';
 import { encodeLoop } from './loops.js';
 import { driveFor, driveNames } from './mechanics.js';
 import { literalCount } from './direction.js';
+import { posterSource } from './posters.js';
 
 export async function probeVideo(exec, file) {
   const { stdout } = await exec('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file]);
@@ -71,28 +72,33 @@ export function frameBudget(available, remaining) {
   const cost = {orbit:6.3, route:0.68, launch:0.45, altitude:2.5, phased:3.1, handoff:3.75,
     laser:4.25, network:1.65, propagation:1.15, plate:0.37, obstruction:2.35, delivery:1.42,
     wind:3.6, gallery:0.4, table:0.35, count:0.62, bars:0.65,
-    trend:0.72, share:0.88, funnel:0.6, conveyor:3.1, solar:2.4, circuit:1.7, water:3.0,brew:2.6,
+    paired:0.64, agenda:0.91, trend:0.72, share:0.88, funnel:0.6, conveyor:3.1, solar:2.4, circuit:1.7, water:3.0,brew:2.6,
     gears:6.4, belt:3.9, rack:3.7, crank:3.6};
-  const units = remaining.map(p => (Object.hasOwn(cost,p.variant) ? cost[p.variant] : 1.1)*(p.duration || 8)/8);
+  const units = remaining.map(p => (p.weather ? 4.2 : Object.hasOwn(cost,p.variant) ? cost[p.variant] : 1.1)*(p.duration || 8)/8);
   const portion = units[0]/units.reduce((sum,n)=>sum+n,0);
   return Math.min(12*MiB,Math.floor(available * portion));
 }
 
-export async function createFrames(run, pages, sceneProvider, { video = false, loops = false, profile, budget } = {}) {
+export async function createFrames(run, pages, sceneProvider, { video = false, loops = false, profile, budget, posters } = {}) {
   const directory = path.join(run.dir, 'scenes');
   await mkdir(directory);
   const list = [];
   for (const page of pages) {
     const id = two(page.id);
     const paint = await sceneProvider(page);
-    let offset = page.phase ?? 0.32;
+    const previous=posters && !posters.changed?.has(page.id) && posters.records[page.id-1];
+    let offset = previous ? previous.phase : page.phase ?? 0.32;
     let scene = paint(offset);
     const file = path.join(directory, id + '.jpg');
     let image = scene.toBuffer('image/jpeg', 94), digest=sha256(image);
+    if(previous){
+      image=await posters.verify(page.id,image,offset);
+      digest=sha256(image);
+    }
     // A repeated chart can have an identical poster. Advance the starting
     // instant deterministically so reorder matching never uses a page number.
     for(let retry=0;list.some(s=>s.sha256===digest);retry++) {
-      if (retry>=60) throw Error('第 '+page.id+' 页底图与其他页面相同，请为该页选择不同配图');
+      if (previous || retry>=60) throw Error('第 '+page.id+' 页底图与其他页面相同，请为该页选择不同配图');
       offset=(offset+1/120)%1;
       scene=paint(offset);
       image=scene.toBuffer('image/jpeg',94);
@@ -100,9 +106,10 @@ export async function createFrames(run, pages, sceneProvider, { video = false, l
     }
     await writeFile(file, image, { flag: 'wx', mode: 0o600 });
     const count = page.variant==='count' && literalCount(page.body);
-    const record = { page: page.id, scene: page.scene || 'illustration', phase: offset,
+    const record = { page: page.id, scene: page.scene || 'illustration', phase: offset,renderer:previous?.renderer??posterSource,
       ...(driveNames.includes(page.variant) ? {drive:driveFor(page)} : {}),
       ...(page.variant === 'route' ? { flowCount: page.flow.length } : {}),
+      ...(page.theme==='warm' ? {theme:'warm',...(page.variant==='route'?{flowLabels:page.flow}:{})} : {}),
       ...(page.series ? {series:page.series} : {}),
       ...(count ? {countLabel: String(count.amount)+(count.more?'+':'')+count.unit} : {}),
       picture: id + '.jpg', sha256: digest, width: scene.width, height: scene.height, duration: page.duration ?? 8 };

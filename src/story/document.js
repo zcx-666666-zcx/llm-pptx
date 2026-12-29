@@ -24,23 +24,56 @@ function textIn(node) {
   return elements(node).map(textIn).join('');
 }
 
-function stylesFor(doc) {
+// A Word list number is usually absent from w:t. Only infer a step number
+// for a complete, simple decimal definition. Unresolved and nested lists
+// still carry a boundary so a partial list cannot look like a full one.
+function numberingFor(doc) {
+  const definitions = new Map(), lists = new Map();
+  const top = (node, name) => node && elements(node).find(n =>
+    n.namespaceURI === W && n.localName === name && n.getAttributeNS(W, 'ilvl') === '0');
+  for (const entry of doc ? descendants(doc, W, 'abstractNum') : []) {
+    definitions.set(entry.getAttributeNS(W, 'abstractNumId'), top(entry, 'lvl'));
+  }
+  for (const entry of doc ? descendants(doc, W, 'num') : []) {
+    const base = definitions.get(val(first(entry,'abstractNumId')));
+    const override = top(entry, 'lvlOverride');
+    const level = first(override, 'lvl') || base;
+    const start = val(first(override, 'startOverride')) || val(first(level, 'start'));
+    if (start === '1' && val(first(level, 'numFmt')) === 'decimal' &&
+        /^(?:%1[.)、）]?|\(%1\)|（%1）)$/u.test(val(first(level, 'lvlText')))) {
+      lists.set(entry.getAttributeNS(W, 'numId'), { next: 1 });
+    }
+  }
+  return (id, level) => {
+    if (!id || id === '0') return null;
+    const list = lists.get(id);
+    const number = list && (!level || level === '0') ? list.next++ : null;
+    return { id, number };
+  };
+}
+
+function stylesFor(doc, numberOf) {
   const all = new Map((doc ? descendants(doc, W, 'style') : []).map(s => [s.getAttributeNS(W, 'styleId'), s]));
   return paragraph => {
     const props = first(paragraph, 'pPr');
     let style = val(first(props, 'pStyle')), level = val(first(props, 'outlineLvl'));
+    let num = val(first(first(props, 'numPr'), 'numId')), depth = val(first(first(props, 'numPr'), 'ilvl'));
     const seen = new Set();
     while (style && !seen.has(style)) {
       const entry = all.get(style);
       const name = val(first(entry, 'name')) || style;
-      if (/^(title|标题|文档标题)$/iu.test(name)) return 0;
+      if (/^(title|标题|文档标题)$/iu.test(name)) return { level: 0 };
       const match = name.match(/^(?:heading|标题)\s*([1-9])$/iu);
-      if (match && level === '') return Number(match[1]);
+      if (match && level === '') return { level: Number(match[1]) };
+      const inherited = first(first(entry, 'pPr'), 'numPr');
+      num ||= val(first(inherited, 'numId'));
+      depth ||= val(first(inherited, 'ilvl'));
       if (level === '') level = val(first(first(entry, 'pPr'), 'outlineLvl'));
       seen.add(style);
       style = val(first(entry, 'basedOn'));
     }
-    return level !== '' && Number(level) < 9 ? Number(level) + 1 : null;
+    const list = numberOf(num, depth);
+    return { level: level !== '' && Number(level) < 9 ? Number(level) + 1 : null, ...(list ? { list } : {}) };
   };
 }
 
@@ -51,7 +84,8 @@ export async function extractWordStory(bytes) {
   const doc = await readXml(zip, 'word/document.xml');
   const body = descendants(doc, W, 'body')[0];
   if (!body) throw Error('Word 正文缺失');
-  const levelOf = stylesFor(zip.file('word/styles.xml') ? await readXml(zip, 'word/styles.xml') : null);
+  const optional = file => zip.file(file) ? readXml(zip, file) : null;
+  const paragraph = stylesFor(await optional('word/styles.xml'), numberingFor(await optional('word/numbering.xml')));
   const media = new Map(), warnings = [], pictures = new Map(), blocks = [];
   if (zip.file('word/_rels/document.xml.rels')) {
     const rels = await readXml(zip, 'word/_rels/document.xml.rels');
@@ -113,12 +147,12 @@ export async function extractWordStory(bytes) {
           descendants(cell, W, 'p').map(p => tidy(textIn(p))).filter(Boolean).join(' '))) : undefined;
       const text = table ? rows.map(r => r.join(' | ')).join('\n') : tidy(textIn(item));
       const pictureIds = await images(item);
+      const { level, list } = table ? { level: null } : paragraph(item);
       if (!text && !pictureIds.length) continue;
       length += text.length;
       if (length > 100000 || blocks.length >= 5000) throw Error('Word 超出 10 万字或 5000 个段落，请分卷处理');
-      const level = table ? null : levelOf(item);
       blocks.push({ id: blocks.length + 1, kind: table ? 'table' : level !== null && text ? 'heading' : 'paragraph',
-        level, text, pictureIds, ...(table ? { rows } : {}) });
+        level, text, pictureIds, ...(table ? { rows } : {}), ...(list ? {list} : {}) });
     }
   }
   await walk(body);
@@ -196,6 +230,46 @@ export function highlights(blocks, limit = 88) {
   return chosen.sort((a, b) => a.index - b.index);
 }
 
+// An ordinal alone is not an instruction. Admit one uninterrupted list in
+// procedural context. Don't infer a path through rankings or alternatives.
+function numberedSteps(blocks) {
+  if (blocks.some(b=>b.rows || b.pictureIds?.length) || blocks.filter(b=>b.kind==='heading').length>1) return;
+  const items = [], context = [];
+  for (const [i, b] of blocks.entries()) {
+    const literal = b.kind==='paragraph' && b.text.match(/^(\d{1,3})(?:[、)）]\s*|\.\s+)(.+)$/u);
+    if (!b.list && !literal) { context.push(b.text); continue; }
+    const n = b.list ? b.list.number : Number(literal[1]);
+    const label = (b.list ? b.text : literal[2]).trim().replace(/[。；;.]$/u,'');
+    if (n !== items.length+1 || b.kind!=='paragraph' ||
+        (items.length && (items[0].id!==b.list?.id || items.at(-1).i+1!==i)) ||
+        !/^[\p{L}\p{N}][\p{L}\p{N} +.-]{0,7}$/u.test(label) || !/\p{L}/u.test(label)) return;
+    items.push({ i, id:b.list?.id, block:b, label });
+  }
+  if (items.length < 3 || items.length > 5 || items.at(-1).i!==blocks.length-1) return;
+  const cue = context.join('\n');
+  if (!/(?:流程|步骤|按顺序|按次序|依次|操作顺序|如何|怎样|怎么|先.+再|\b(?:how to|steps?|procedure|workflow|process)\b)/iu.test(cue) ||
+      /不分先后|不排序|无需按|不必按|无顺序|任选|任意顺序|并列|排名|选项|可以跳过|\b(?:unordered|any order|no particular order|alternatives?|options?|ranking)\b/iu.test(cue)) return;
+  return items;
+}
+
+// Detect a procedure on complete sections, before pagination or model
+// selection. A prefix of a longer list is not a shorter procedure.
+export function wordSequences(source) {
+  const sections=[];
+  for (const b of source.blocks) {
+    if (!sections.length || b.kind==='heading') sections.push([]);
+    sections.at(-1).push(b);
+  }
+  return sections.map(numberedSteps).filter(Boolean).map(items=>({
+    ids:items.map(s=>s.block.id),labels:items.map(s=>s.label)
+  }));
+}
+
+export function containsSequence(ids,sequence) {
+  const at=ids.indexOf(sequence.ids[0]);
+  return at>=0 && sequence.ids.every((id,i)=>id===ids[at+i]);
+}
+
 export function draftFromWord(source, { maxPages = 24 } = {}) {
   if (!Number.isInteger(maxPages) || maxPages < 2 || maxPages > 60) throw Error('页数上限须为 2–60');
   const [firstText] = source.blocks.filter(b => b.text);
@@ -225,9 +299,13 @@ export function draftFromWord(source, { maxPages = 24 } = {}) {
   const sections = splitLongChapters(chapters);
   // Fold adjacent sections rather than discarding everything past the limit.
   const n = Math.min(sections.length, maxPages - 1);
+  const sequences = wordSequences(source);
   if (n < sections.length) warnings.push(`${sections.length} 节合并为 ${n} 个内容页，详见逐页来源段落`);
   const page = (heading, blocks, kind, index) => {
-    const key = highlights(blocks.filter(b => b.kind !== 'table'), kind === 'cover' ? 50 : 88);
+    const ids = blocks.map(b=>b.id);
+    const steps = kind !== 'cover' && sequences.some(s=>containsSequence(ids,s)) && numberedSteps(blocks);
+    const prose = steps ? blocks.slice(0, -steps.length) : blocks;
+    const key = highlights(prose.filter(b => b.kind !== 'table'), kind === 'cover' ? 50 : 88);
     const body = key.map(s => s.text).join(' ');
     const pageTitle = heading?.text || short(concept(body.split(/[，。;；：]/u)[0]) ||
       blocks.find(b => b.rows)?.rows[0].join(' · ') || title, 22);
@@ -240,7 +318,9 @@ export function draftFromWord(source, { maxPages = 24 } = {}) {
     }).join('');
     return {
       id: index, kind, title: short(pageTitle, kind === 'cover' ? 36 : 30), body,
-      notes, blocks: [...new Set(blocks.map(b => b.id))], selected: [...new Set(key.map(c => c.id))],
+      notes, blocks: [...new Set(blocks.map(b => b.id))],
+      ...(steps ? {flow:steps.map(s=>s.label)} : {}),
+      selected: [...new Set([...key.map(c => c.id), ...(steps ? steps.map(s=>s.block.id) : [])])],
       pictures: [...new Set(blocks.flatMap(b => b.pictureIds))],
       tables: blocks.filter(b => b.rows).map(b => b.rows), query: ''
     };

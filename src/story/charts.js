@@ -1,4 +1,4 @@
-import { comparisonLayout } from './comparison.js';
+import { chartSeries,comparisonLayout } from './comparison.js';
 import { dot,fill,fract,gradient,halo,lerp,line,loop,pointAt,smooth,TAU } from './canvas.js';
 import { polygon } from './spacecraft.js';
 
@@ -88,7 +88,118 @@ function funnel(c,values,{base,end,centers,rowHeight}) {
   });
 }
 
+// Both ends of a dumbbell stay put. A travelling ring, never the value
+// itself, moves from the hollow marker to the solid one. Equal values sit
+// concentrically, and very close values separate vertically.
+function paired(c,{left,values},{base,end,centers,rowHeight},warm) {
+  const paper=warm?'#FAF2E5':'#F2F5F6', ink=warm?'#23554C':'#0E455B',amber=warm?'#B44D1C':'#D34F18';
+  const max=Math.max(...left,...values), x=v=>lerp(base,end,v/max);
+  const mark=(ctx,first,p)=>{
+    if(first){dot(ctx,p,11,paper);dot(ctx,p,10,ink,3);}
+    else dot(ctx,p,7,amber);
+  };
+  fill(c,paper);
+  const top=centers[0]-rowHeight;
+  for (const i of [0,1]) mark(c,!i,[base+10+i*235,top]);
+  for(let i=0;i<=4;i++) {
+    const p=lerp(base,end,i/4);
+    line(c,[[p,centers[0]-rowHeight*.42],[p,centers.at(-1)+rowHeight*.42]],
+      warm?(i?'#C9B29D':'#875935'):(i?'#B7CBD1':'#72949C'),1,i?[3,6]:[]);
+  }
+  const pins=centers.map((y,i)=>{
+    const l=x(left[i]),r=x(values[i]), offset=l!==r && Math.abs(r-l)<24?12:0;
+    const a=[l,y-offset],b=[r,y+offset];
+    line(c,[[base,y],[end,y]],warm?'#E5D5BC':'#D6E3E5',2);
+    if(l!==r)line(c,[a,b],gradient(c,[...a,...b],[[0,ink],[1,amber]]),5);
+    mark(c,true,a);mark(c,false,b);
+    return [a,b];
+  });
+  return loop(c.canvas,(ctx,t)=>{
+    const i=Math.floor(t*pins.length), u=fract(t*pins.length);
+    const [a,b]=pins[i], f=smooth((u-.1)/.7), p=a.map((v,j)=>lerp(v,b[j],f));
+    ctx.globalAlpha=smooth(u*8)*smooth((1-u)*8);
+    arrow(ctx,708,centers[i]);
+    if(left[i]!==values[i]){
+      line(ctx,[a,p],amber,5);
+      mark(ctx,true,a);mark(ctx,false,b);
+    }
+    dot(ctx,p,16+3*Math.sin(TAU*u),amber,2.4);
+    dot(ctx,p,21+3*Math.sin(TAU*u),'#D34F184D',1.5);
+  });
+}
+
+export function agendaTime({starts,ends,intervals},t) {
+  // The pointer and the clock use the same instant, including real gaps.
+  return {minute:lerp(starts[0],ends.at(-1),t),row:intervals.findIndex(([a,b])=>a<=t && t<b)};
+}
+
+const digits=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+function clock(c,{minute,row},x,y,scale) {
+  const hue=row<0?'#93DACB':'#FFCC83';
+  c.save();c.translate(x,y);c.scale(scale,scale);
+  const cx=-53;
+  dot(c,[cx,0],18,'#122521');
+  dot(c,[cx,0],18,hue,1.6);
+  const point=(turn,r)=>[cx+Math.sin(turn*TAU)*r,-Math.cos(turn*TAU)*r];
+  for(let i=0;i<12;i++)line(c,[point(i/12,i%3?14:12.6),point(i/12,15)],hue,i%3?1:1.7);
+  line(c,[[cx,0],point(minute/720,9)],'#FFF5E6',3);
+  line(c,[[cx,0],point(minute/60,13)],hue,1.8);
+  dot(c,[cx,0],2.2,hue);
+  // Draw the figures as geometry so they survive an offline font change.
+  const m=Math.floor(minute+1e-9);
+  const code=String(Math.floor(m/60)).padStart(2,'0')+String(m%60).padStart(2,'0');
+  const bars={a:[1,-13,13,-13],b:[14,-11,14,-2],c:[14,2,14,11],d:[1,13,13,13],
+    e:[0,2,0,11],f:[0,-11,0,-2],g:[1,0,13,0]};
+  for(const [i,ch] of [...code].entries()){
+    const left=-20+i*21+(i>1?10:0);
+    for(const [key,[x1,y1,x2,y2]] of Object.entries(bars)){
+      line(c,[[left+x1,y1],[left+x2,y2]],digits[Number(ch)].includes(key)?hue:'#DFE1BA13',2.8);
+    }
+  }
+  for(const sy of [-5,5])dot(c,[23,sy],1.9,hue);
+  c.restore();
+}
+function agenda(c,series,{base,end,centers,rowHeight,table},warm,dial) {
+  const {intervals}=series;
+  const x=u=>lerp(base,end,u), height=Math.round(rowHeight*.46);
+  const axis=centers[0]-rowHeight*.52, low=centers.at(-1)+rowHeight*.42;
+  fill(c,gradient(c,[0,0,1200,720],warm?[[0,'#231510'],[1,'#213B33']]:[[0,'#102B37'],[1,'#061B2B']]));
+  line(c,[[base,axis],[end,axis]],'#6894A0',1);
+  for(const t of new Set(intervals.flat())){
+    const p=x(t);
+    line(c,[[p,axis-4],[p,low]],'#3F646D',1,[2,5]);
+    line(c,[[p,axis-5],[p,axis+4]],'#A4C2CB',1.5);
+  }
+  for (const [i,[a,b]] of intervals.entries()) {
+    const y=centers[i];
+    line(c,[[base,y],[end,y]],'#23495A',1.5);
+    fill(c,gradient(c,[x(a),y,x(b),y],warm?[[0,'#4CA18B'],[1,'#D0DFBE']]:[[0,'#318881'],[1,'#95D5C1']]),x(a),y-height/2,x(b)-x(a),height);
+    if(i && a>intervals[i-1][1]){
+      const l=x(intervals[i-1][1]);
+      fill(c,'#FFD39817',l,axis,x(a)-l,low-axis);
+    }
+  }
+  return loop(c.canvas,(ctx,t)=>{
+    const pos=x(t);
+    if(dial)clock(ctx,agendaTime(series,t),(base+end)/2,table.y+rowHeight/2,Math.min(1,rowHeight/53));
+    for(const [i,[a,b]] of intervals.entries()) {
+      if(t<a)break;
+      const y=centers[i], active=t<b;
+      fill(ctx,active?'#FFBA69':'#BDA378',x(a),y-height/2,x(Math.min(t,b))-x(a),height);
+      if(active)polygon(ctx,[[701,y-7],[712,y],[701,y+7]],'#FFBA69');
+    }
+    line(ctx,[[pos,axis],[pos,low]],'#FFF2CC',2);
+    dot(ctx,[pos,axis],5,'#FFE9B3');
+    halo(ctx,[pos,axis],17,'#FFAF51',.6);
+  });
+}
+
 export function businessChart(c,page) {
+  if (page.variant==='paired' || page.variant==='agenda') {
+    const series=chartSeries(page.series?.raw,page.variant);
+    if(!series) throw Error('双列比较或时间表失去原始数据，需从 Word 重新生成');
+    return (page.variant==='paired'?paired:agenda)(c,series,comparisonLayout(series.labels.length,page.variant),page.theme==='warm',page.dial);
+  }
   const values=page.series?.values;
   if(!Array.isArray(values)||values.some(v=>!Number.isFinite(v)||v<0)||Math.max(...values)<=0)
     throw Error('数据图表需要有限、非负数值');

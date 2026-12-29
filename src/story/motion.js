@@ -8,6 +8,8 @@ import { sha256 } from './document.js';
 import { readJSON, writeJSON } from './run.js';
 import { readClip } from './video.js';
 import { addLoops } from './loops.js';
+import { alignedRows,chartText } from './rechart.js';
+import { routeLabels } from './reflow.js';
 import { mechanismMatches } from './mechanics.js';
 import { sceneCue, countMatches } from './direction.js';
 import { comparisonMatches,chartKinds } from './comparison.js';
@@ -47,7 +49,7 @@ function safeBackdrop(pic, bounds, size) {
 
 // Do not identify a slide by its original page number. Word-generated
 // picture bytes are the anchor even after saving, renaming or reordering.
-export async function inspectScenes(bytes, library = { scenes: [] }) {
+export async function inspectScenes(bytes, library = { scenes: [] }, { inspectData=false }={}) {
   const plan = await planAnimations(bytes), zip = await loadPackage(bytes), files = await slideFiles(zip);
   const byDigest = new Map();
   for (const record of library.scenes) {
@@ -73,6 +75,14 @@ export async function inspectScenes(bytes, library = { scenes: [] }) {
         const digest = sha256(await zip.file(part).async('nodebuffer'));
         const record = byDigest.get(digest);
         if (record && safeBackdrop(pic, obj.bounds, plan.size)) {
+          if (record.flowLabels) {
+            const saved=routeLabels(record,page,plan.size)?.map(o=>o.text.trim());
+            if(JSON.stringify(saved)!==JSON.stringify(record.flowLabels)){
+              item.reason='流程节点或顺序已改变，请用更新后的步骤重建对应插图';
+              page.warnings.push(item.reason);
+              continue;
+            }
+          }
           if (!mechanismMatches(record,page.objects,plan.size)) {
             item.reason='已保存页面的机构说明或齿数与原传动示意不符，已保留静态底图。请先核对文稿并重新生成这一页';
             page.warnings.push(item.reason);
@@ -89,10 +99,20 @@ export async function inspectScenes(bytes, library = { scenes: [] }) {
             const box=table && page.objects.find(o=>o.id===idOf(table))?.bounds;
             const rows=table && descendants(table,NS.a,'tr').map(row=>descendants(row,NS.a,'tc')
               .map(cell=>descendants(cell,NS.a,'t').map(t=>t.textContent).join('')));
-            if (!comparisonMatches(record,rows,box,plan.size)) {
-              item.reason='表格数值、顺序或位置已改变，或行名及单位已更新。旧比例图可能不再匹配，请更新 Word 后重建该页';
+            if (!alignedRows(table,box)) {
+              item.reason='表格行高、合并方式或数量与原布局不符，已停用该图表动画';
               page.warnings.push(item.reason);
               continue;
+            }
+            if (!comparisonMatches(record,rows,box,plan.size)) {
+              if(inspectData)item.changedTable={part,record,rows,box};
+              item.reason='表格数值、顺序或位置已改变，或行名及单位已更新。旧图可能不再匹配。仅修改数据可尝试 refresh，其他修改请更新 Word 后重建该页';
+              page.warnings.push(item.reason);
+              continue;
+            }
+            if(record.series?.kind){
+              try{ chartText(record.series.kind,record.series,rows,page.objects); }
+              catch(error){item.reason=error.message;page.warnings.push(item.reason);continue;}
             }
             // The reader uses the saved cells, never stale values from a recipe.
             item.table = { id:idOf(table), rows };

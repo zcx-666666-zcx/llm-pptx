@@ -272,7 +272,7 @@ const experiment=el('experiment');
 let releaseExperiment;
 const seek = el('seek'), clock = el('clock');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-let index = -1, current, continuous = false, playing = !reduce.matches, hudTimer, toastTimer;
+let index = -1, current, outgoing, continuous = false, playing = !reduce.matches, hudTimer, toastTimer;
 document.title = slides[0].label + ' · 离线放映';
 function toast(message) {
   el('notice').textContent = message;
@@ -389,10 +389,11 @@ function showTime(shot,t,settled=false) {
     const row=page.cues.kind==='steps'?page.cues.times.reduce((r,time,i)=>{
       return turn(ms)>=turn(time)?i:r;
     },-1):page.cues.kind==='switch'?Number(f>=.29 && f<=.78):
+      page.cues.intervals?page.cues.intervals.findIndex(([a,b])=>f>=a&&f<b):
       page.scene==='word-trend'?Math.round(u*u*(3-2*u)*(n-1)):Math.min(n-1,Math.floor(f*n));
     if(shot.active!==row){
       shot.active=row;
-      Array.from(el('readData').children).forEach((tr,i)=>tr.setAttribute('aria-current',String(i===row+1)));
+      Array.from(el('readData').children).forEach((tr,i)=>tr.setAttribute('aria-current',String(i>0&&i===row+1)));
     }
   }
   shot.last=t;
@@ -451,22 +452,53 @@ function focusAt(x,y){
 }
 seek.oninput=()=>scrub(Number(seek.value));
 seek.addEventListener('pointerup',()=>seek.blur());
-function release(shot) {
-  if (!shot||shot.released) return;
-  shot.released=true;
+function stopVideo(shot) {
+  if (shot.stopped) return;
+  shot.stopped=true;
   shot.finishLoading?.(false);
-  shot.view?.dispose();
   cancelAnimationFrame(shot.animation);
   shot.video.onended = shot.video.onerror = null;
   shot.video.pause();
   shot.video.removeAttribute('src');
   shot.video.load();
+}
+function release(shot) {
+  if (!shot||shot.released) return;
+  shot.released=true;
+  if(outgoing===shot)outgoing=null;
+  shot.fade?.cancel();
+  stopVideo(shot);
+  shot.view?.dispose();
   shot.frame.remove();
+}
+// Hold the last visible background under its existing text and images. The
+// next page can now play without a second video competing for the decoder.
+function holdFrame(shot,thumb) {
+  const video=shot.video;
+  if(video.parentNode===shot.frame){
+    try {
+      if(video.readyState<2||!video.videoWidth||!video.videoHeight)throw Error('frame unavailable');
+      const still=document.createElement('canvas');
+      still.width=video.videoWidth;
+      still.height=video.videoHeight;
+      still.getContext('2d',{alpha:false}).drawImage(video,0,0);
+      video.replaceWith(still);
+    } catch {
+      // The thumbnail already includes all foreground text.
+      shot.frame.replaceChildren(picture(thumb));
+    }
+  }
+  stopVideo(shot);
 }
 async function go(to, replay = false) {
   if (to < 0 || to >= slides.length || (to === index && !replay)) return;
+  if(current?.ready){
+    release(outgoing);
+    holdFrame(current,slides[index].thumb);
+    outgoing=current;
+  } else release(current);
   index = to;
-  const page = slides[index], old = current;
+  const page = slides[index];
   const frame = document.createElement('div'), video = document.createElement('video');
   const shot = current = { frame, video, effects:[], ready:false, failed:false };
   showSubtitle(0);
@@ -532,7 +564,7 @@ async function go(to, replay = false) {
     video.src = page.video;
   });
   const [ok] = await Promise.all([videoReady, ...images.map(image => image.decode().catch(() => {}))]);
-  if (current !== shot) { release(old); return; }
+  if (current !== shot) return;
   if (!ok) {
     shot.failed = true;
     frame.replaceChildren(picture(page.thumb));
@@ -551,9 +583,11 @@ async function go(to, replay = false) {
     else { continuous = playing = false; controls(); }
   };
   frame.style.opacity = '1';
+  const old=outgoing;
   if (old && !reduce.matches && !replay) {
-    const fade = frame.animate([{opacity:0},{opacity:1}], { duration:480, easing:'ease-in-out' });
-    fade.finished.then(() => release(old), () => release(old));
+    old.frame.style.zIndex='1';
+    old.fade=old.frame.animate([{opacity:1},{opacity:0}],{duration:480,easing:'ease-in-out',fill:'forwards'});
+    old.fade.finished.then(() => release(old), () => release(old));
   } else release(old);
   shot.ready = true;
   if(ok) video.onerror=()=>{
@@ -733,7 +767,8 @@ screen.addEventListener('pointerup', e => {
   if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)) go(index + (dx<0?1:-1));
   else if (Math.abs(dx)<10 && Math.abs(dy)<10 && !focusAt(e.clientX,e.clientY) && e.pointerType==='mouse') toggle();
 });
-go(0);
+const first = Number(/^#slide=([1-9]\d?)$/.exec(location.hash)?.[1]);
+go(first<=slides.length ? first-1 : 0);
 })();
 </script>
 </body>

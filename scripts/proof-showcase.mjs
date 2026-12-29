@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Use only on a local showcase you trust. The browser context stays offline.
+import {observePlayback,frameWarnings} from './playback-metrics.mjs';
 import {chromium,webkit} from 'playwright-core';
 import {parseArgs} from 'node:util';
 import assert from 'node:assert/strict';
@@ -76,11 +77,11 @@ try{
     report.switchAt=t;
   }
   if(values['play-through']){
+    await page.addInitScript(observePlayback,{field:'frames'});
     await page.reload();
     await page.waitForFunction(()=>document.querySelector('#poster').naturalWidth>0);
     await page.evaluate(()=>{
-      const v=document.querySelector('video');
-      const sample=window.observed={visits:[],clips:[],captions:[]};
+      const sample=window.observed={visits:[],clips:window.playbackTotals,captions:[]};
       const record=()=>{
         const label=document.querySelector('#position').textContent;
         const position=label.match(/\d+/g);
@@ -92,34 +93,6 @@ try{
       const observer=new MutationObserver(record);
       for(const id of ['position','subtitle'])observer.observe(document.getElementById(id),{childList:true,subtree:true});
       record();
-      // These are separate browser observations. In particular, a quality
-      // counter can disagree with the sequence of video frame timestamps.
-      let pending,last,callbacks=0,largestStep=0,largestDelay=0;
-      const times=new Set();
-      function frame(now,meta){
-        callbacks++;
-        times.add(meta.mediaTime);
-        if(last){
-          largestStep=Math.max(largestStep,meta.mediaTime-last.media);
-          largestDelay=Math.max(largestDelay,now-last.now);
-        }
-        last={media:meta.mediaTime,now};
-        pending=v.requestVideoFrameCallback(frame);
-      }
-      v.addEventListener('play',()=>{
-        if(pending==null)pending=v.requestVideoFrameCallback?.(frame);
-      });
-      v.addEventListener('ended',()=>{
-        const q=v.getVideoPlaybackQuality?.();
-        sample.clips.push({duration:v.duration,width:v.videoWidth,height:v.videoHeight,
-          frames:q?.totalVideoFrames,dropped:q?.droppedVideoFrames,
-          ...(callbacks?{callbacks,uniqueMediaTimes:times.size,largestStepMs:Math.round(largestStep*1000),
-            longestCallbackIntervalMs:Math.round(largestDelay)}:{})});
-        if(pending!=null)v.cancelVideoFrameCallback?.(pending);
-        pending=last=undefined;
-        callbacks=largestStep=largestDelay=0;
-        times.clear();
-      },true);
     });
     const start=Date.now();
     await press(page.locator('#start'));
@@ -136,14 +109,7 @@ try{
     report.clips=played.clips;
     report.visits=played.visits;
     report.captions=played.captions.length;
-    report.frameWarnings=played.clips.flatMap((c,n)=>{
-      const expected=Math.round(c.duration*24),notes=[];
-      if(c.dropped>0)notes.push('第 '+(n+1)+' 部浏览器报告掉帧 '+c.dropped);
-      if(c.frames!==undefined&&c.frames!==expected)notes.push('第 '+(n+1)+' 部浏览器计帧与文件帧数不一致');
-      if(c.uniqueMediaTimes===undefined)notes.push('第 '+(n+1)+' 部没有取得逐帧回调');
-      else if(c.uniqueMediaTimes<expected-2)notes.push('第 '+(n+1)+' 部回调记录了 '+c.uniqueMediaTimes+' 个不同时间点，影片有 '+expected+' 帧');
-      return notes;
-    });
+    report.frameWarnings=played.clips.flatMap((clip,i)=>frameWarnings(clip,24,'第 '+(i+1)+' 部'));
     for(const s of report.frameWarnings)console.log(s);
     assert.deepEqual(played.visits,films.flatMap((f,i)=>f.pages.map((_,j)=>(i+1)+'/'+(j+1))));
     const expected=films.flatMap((f,i)=>f.pages.flatMap((p,j)=>p.cues.map(c=>(i+1)+'/'+(j+1)+'/'+c.text)));

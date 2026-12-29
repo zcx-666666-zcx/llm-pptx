@@ -11,6 +11,8 @@ export const directions = {
   obstruction: { seconds: 9, reason: '跟踪卫星的视线，遇到桅杆时在遮挡处停止传输' },
   delivery: { seconds: 8, reason: '让数据经过接收端，把出发时的照片送到收件人的屏幕上', maps: true },
   count: { seconds: 7, reason: '每个标记对应一个计数单位。带加号的数字只展示原文所述的下限' },
+  paired: { seconds: 10, reason: '沿同一标尺从空心圆移到实心圆，逐行比较原表两列的数值' },
+  agenda: { seconds: 12, reason: '按一天内的起止时刻推进时间线，区段长度按分钟比例绘制，保留活动间的间隙' },
   bars: { seconds: 8, reason: '按原表逐行比较同一列数值。条形从零起算，最长一条对应表中最大值' },
   trend: { seconds: 8, reason: '沿连续等间隔的时间点追踪原始数值，保留下降和反弹' },
   share: { seconds: 8, reason: '将完整的百分比分割成圆环，按原表顺序逐项高亮' },
@@ -37,6 +39,7 @@ export const pictureScene = key => key === 'photo' || !key;
 // Hold the first link until the speaker and viewer can see which satellite
 // was connected. Slight per-page offsets also separate repeated backgrounds.
 export function openingPhase(kind, id) {
+  if (kind==='agenda' || kind==='paired') return 0;
   if (driveNames.includes(kind)) return kind==='crank' ? .106 : 0;
   return ({ orbit:0.155, phased:0.044, laser:0.01, handoff:0.052, wind:0.10,
     network:0.044, route:0.027, altitude:0.12, propagation:0.035,
@@ -172,6 +175,10 @@ export function sceneCue({scene,record}, obj, i, size) {
     return [i===2?920:Math.min(at+(i-3)*360,record.duration*1000-970),'fade',730];
   }
   const {x,y,w} = obj.bounds;
+  if ((scene==='word-agenda'||scene==='word-paired') && obj.type==='sp') {
+    if(x/size.width>.54 && y/size.height>.32 && y/size.height<.43)return [90,'fade',380];
+    return i===0?[55,'rise',605]:[340,'fade',680];
+  }
   if (scene === 'word-propagation' && x / size.width > 0.4 && record.duration >= 5 && record.duration <= 12)
     return x/size.width < 0.7 ? [330, 'rise', 640] : [Math.round(record.duration*180), 'rise', 640];
   if (scene === 'word-route' && y / size.height > 0.63 && y / size.height < 0.82 && w/size.width < 0.24 &&

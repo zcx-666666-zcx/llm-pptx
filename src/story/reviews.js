@@ -1,6 +1,7 @@
 import {stat,readFile} from 'node:fs/promises';
-import {applyModelReview,planMotion,scenePlan} from './editorial.js';
-import {sha256} from './document.js';
+import {applyModelReview,planMotion,scenePlan,tableSlice} from './editorial.js';
+import {sha256,wordSequences,containsSequence} from './document.js';
+import {chartKinds,mismatchedRows} from './comparison.js';
 
 export async function loadProposal(file) {
   const item=await stat(file);
@@ -15,8 +16,44 @@ export async function loadProposal(file) {
 
 // This is a reproducibility report. Covering a paragraph does not imply
 // that a proposed paraphrase is true. Never rank models on this signal.
-export function examineProposal(source,data) {
+export function auditStructure(source,draft,{strict=false}={}) {
+  const tables=source.blocks.filter(b=>b.rows), sequences=wordSequences(source);
+  const issues=[];
+  const fail=(blocks,pages,reason)=>issues.push({blocks,pages:pages.map(p=>p.id),reason});
+  for(const {ids,labels} of sequences){
+    const pages=draft.pages.filter(p=>p.blocks.some(id=>ids.includes(id)));
+    const routes=pages.filter(p=>p.motion.kind==='route');
+    if(!routes.length||routes.some(p=>!containsSequence(p.blocks, {ids}) ||
+        p.flow?.length!==labels.length||labels.some((s,i)=>p.flow[i]!==s))){
+      fail(ids,pages,'编号流程 '+ids.join('、')+' 应在同一页按原序展示「'+labels.join(' → ')+'」');
+    }
+  }
+  for(const {id,rows} of tables){
+    const pages=draft.pages.filter(p=>p.blocks.includes(id));
+    const slice=tableSlice(rows);
+    if(!pages.some(p=>p.id>1 && p.tables.length===1 && (chartKinds.includes(p.motion.kind)||
+        p.motion.kind==='photo' && slice && !slice.excerpt))){
+      fail([id],pages,'原表 '+id+' 没有在单独的内容页完整呈现，请拆页或检查节选');
+    }
+    for(const p of pages){
+      const mismatch=mismatchedRows(rows,[p.title,p.body,p.caption]);
+      if(mismatch.length)fail([id],[p],'第 '+p.id+' 页「'+mismatch.join('、')+'」的数字或时间与原表 '+id+' 不符');
+    }
+  }
+  const used=new Set(draft.pages.flatMap(p=>p.blocks));
+  const missing=source.blocks.filter(b=>!used.has(b.id)).map(b=>b.id);
+  if(strict && (issues.length||missing.length)){
+    const reasons=issues.map(i=>i.reason);
+    if(missing.length)reasons.push('遗漏原文段落 '+missing.join('、'));
+    throw Error('严格核对未通过。'+reasons.join('。'));
+  }
+  draft.warnings.push(...issues.map(i=>i.reason));
+  return {tables:tables.length,sequences:sequences.length,issues};
+}
+
+export function examineProposal(source,data,options={}) {
   const draft=planMotion(applyModelReview(source,data),source);
+  const structure=auditStructure(source,draft,options);
   const plan=scenePlan(draft);
   const blocks=new Set(draft.pages.flatMap(p=>p.blocks));
   const missing=source.blocks.filter(b=>!blocks.has(b.id)).map(b=>b.id);
@@ -33,7 +70,7 @@ export function examineProposal(source,data) {
   }
   return {plan,summary:{pages:draft.pages.length,seconds:plan.seconds,
     blocksReferenced:blocks.size,blocksTotal:source.blocks.length,missingBlocks:missing,
-    repeatedTitles,bodyCharacters,pagesWithExternalSources:external,scenes,warnings:draft.warnings}};
+    structure,repeatedTitles,bodyCharacters,pagesWithExternalSources:external,scenes,warnings:draft.warnings}};
 }
 
 export function promptFor(source) {
@@ -47,6 +84,7 @@ export function promptFor(source) {
     '只根据已提供的证据补充说明。有可靠外部资料时填写 sources，缺乏依据时省略补充。不要虚构链接。',
     '优先选择与原文动作吻合的 scene，存疑时用 auto。画面需要照片时仅给出 1 至 3 个公共关键词，避免个人信息和内部编号。',
     '不填写本地路径、脚本或任何凭据。保留原表，不自行改变通过量、时间间隔或百分比。',
+    '原表各自安排在内容页，逐行核对指标与时间。保留有序步骤的全部编号和顺序，flow 使用原词。严格模式还要求每个原文段落至少被引用一次。',
     '', 'sourceSha256 = '+source.sha256,''
   ].join('\n');
 }

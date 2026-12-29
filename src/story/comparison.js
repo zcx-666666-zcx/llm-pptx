@@ -29,7 +29,105 @@ export function comparisonSeries(rows) {
   return columns.length===1 ? columns[0] : null;
 }
 
-export const chartKinds = ['trend','share','funnel','bars'];
+export const chartKinds = ['trend','share','funnel','bars','paired','agenda'];
+
+// The two numeric columns must explicitly refer to the same measure. Match
+// the unit verbatim (mW and MW differ), never by magnitude or column order.
+const contrasts = [['改造前','改造后'],['调整前','调整后'],['优化前','优化后'],['实施前','实施后'],
+  ['改进前','改进后'],['原有','现有'],['计划','实际'],['预算','实际'],['目标','实际'],
+  ['上期','本期'],['去年','今年'],['before','after'],['plan','actual'],['target','actual'],['budget','actual']];
+const units = /^(?:[%座人名家台次份件个本处项套张间辆吨米克秒时天度]|万?(?:元|人|人次|件|台|套|吨)|分钟|小时|千克|公里|千瓦|千瓦时|席|人次|座位|座位数|[kMGm]?(?:g|m|W|Wh|B|L)|km\/h|min|ms|USD|CNY|seats?|units?)$/u;
+const clockValue = s => {
+  const m = s.match(/^([01]?\d|2[0-3]):([0-5]\d)$/u);
+  return m ? Number(m[1])*60+Number(m[2]) : NaN;
+};
+
+function explicitPair(rows) {
+  if (!Array.isArray(rows) || rows.length<4 || rows.length>7 ||
+      rows.some(r=>!Array.isArray(r) || r.length!==3 || r.some(s=>typeof s!=='string' || !s.trim() ||
+          /[\r\n]/u.test(s) || Array.from(s).reduce((w,c)=>w+(/[\x00-\x7f]/.test(c)?1:2),0)>16))) return null;
+  const [head,...data]=rows.map(r=>r.map(normalize));
+  const labels=data.map(r=>r[0]);
+  if (new Set(labels).size!==labels.length ||
+      labels.some(s=>/^(?:小计|累计|合计|汇总|总数|总计|平均|全体|全部|total|average|sum)/iu.test(s))) return null;
+  const [,a,b]=head;
+  const original={labels,heading:rows[0].slice(1),raw:rows.map(r=>[...r])};
+  if (/^(?:开始(?:时[间刻])?|起始时间|start(?: time)?)$/iu.test(a) &&
+      /^(?:结束(?:时[间刻])?|截止时间|end(?: time)?|finish)$/iu.test(b)) {
+    const starts=data.map(r=>clockValue(r[1])),ends=data.map(r=>clockValue(r[2]));
+    if (!starts.every((s,i)=>s<ends[i] && (!i || ends[i-1]<=s))) return null;
+    const zero=starts[0],span=ends.at(-1)-zero;
+    const intervals=starts.map((s,i)=>[(s-zero)/span,(ends[i]-zero)/span]);
+    // Subpixel segments and rows that could not be selected at 24 fps
+    // belong in a normal table.
+    if (intervals.some(([l,r])=>r-l<.025)) return null;
+    return {...original,kind:'agenda',metric:'活动时长',intervals,starts,ends,
+      values:ends.map((v,i)=>v-starts[i])};
+  }
+  const pair=contrasts.find(([x,y])=>a.toLowerCase().startsWith(x) && b.toLowerCase().startsWith(y));
+  if (!pair) return null;
+  const measure=a.slice(pair[0].length).trim();
+  if (measure!==b.slice(pair[1].length).trim() || nonMeasure.test(measure)) return null;
+  const m=measure.match(/^([^()]*?)(?:\(([^()]+)\))?$/u);
+  if (!m || (m[2] && !units.test(m[2])) ||
+      (m[1] && !measurement.test(m[1]) && !/率$|座位数$|订单量$|销量$|数$/u.test(m[1]))) return null;
+  const numbers=data.flatMap(r=>r.slice(1));
+  const percent=numbers[0].endsWith('%');
+  if (!numbers.every(v=>numeral.test(v) && v.endsWith('%')===percent) ||
+      (!measure && !percent) || (percent && (m[2] ? m[2]!=='%' : measure && !/率|占比|比例/u.test(measure)))) return null;
+  const parse=v=>Number(v.replace(/%$/,''));
+  const left=data.map(r=>parse(r[1])),right=data.map(r=>parse(r[2]));
+  if (left.every((n,i)=>n===right[i])) return null;
+  return {...original,kind:'paired',metric:measure||'%',percent:percent || m[2]==='%',left,values:right};
+}
+
+export function chartSeries(rows,kind) {
+  if (kind!=='paired' && kind!=='agenda') return comparisonSeries(rows);
+  const pair=explicitPair(rows);
+  return pair?.kind===kind ? pair : null;
+}
+
+// A bare "48" under 到访人数 supports "48 人". It does not support "48 吨".
+// Only literal units and the narrow count suffixes below supply evidence.
+export function tableMeasures(rows) {
+  const data=explicitPair(rows)||comparisonSeries(rows);
+  if(!data || data.kind==='agenda')return '';
+  const name=normalize(data.metric);
+  const unit=data.percent?'%':name.match(/\(([^()]+)\)$/u)?.[1] ||
+    (name.endsWith('人数')?'人':name.endsWith('人次')?'人次':'');
+  if(!unit || !units.test(unit))return '';
+  return [...(data.left||[]),...data.values].map(value=>value+unit).join('\n');
+}
+
+// Only consider explicit row-bound assertions. A mention of another time
+// elsewhere in the paragraph is not a statement about this particular row.
+export function mismatchedRows(rows,prose) {
+  const data=explicitPair(rows)||comparisonSeries(rows);
+  if(!data)return [];
+  const parts=prose.filter(Boolean).flatMap(t=>normalize(t).replace(/\s+/gu,'').split(/[。；;！？!?\n]/u));
+  const compact=s=>s.replace(/\s+/gu,'');
+  const keys=data.labels.map(compact);
+  return data.labels.filter((label,i)=>parts.some(part=>{
+    const key=keys[i];
+    const at=part.indexOf(key);
+    if(at<0 || keys.some(k=>k.length>key.length && k.includes(key) && part.includes(k)))return false;
+    const rest=part.slice(at+key.length).replace(/^[,:、]/u,'');
+    if(data.kind==='agenda'){
+      const m=rest.match(/^(?:时间)?(?:为|从|于)?(\d{1,2}:\d\d)(?:[-–—~至]|到)(\d{1,2}:\d\d)(?!\d)/u);
+      return m&&(clockValue(m[1])!==data.starts[i]||clockValue(m[2])!==data.ends[i]);
+    }
+    if(data.kind==='paired'){
+      const m=rest.match(/^(?:从|由)(\d+(?:\.\d+)?)([%\p{L}]{0,5}?)(增至|增加到|增到|升至|减至|减少到|降至|降到|变为|到|至)(\d+(?:\.\d+)?)(?![\d.])/u);
+      if(!m || m[2]&&!normalize(data.metric).includes(m[2])&&!(m[2]==='%'&&data.percent))return false;
+      const a=Number(m[1]),b=Number(m[4]);
+      return a!==data.left[i]||b!==data.values[i]||(/^[增升]/u.test(m[3])&&b<=a)||(/^[减降]/u.test(m[3])&&b>=a);
+    }
+    const name=compact(normalize(data.metric));
+    if(!rest.startsWith(name))return false;
+    const m=rest.slice(name.length).match(/^(?:为|是|:|达|=)?(\d+(?:\.\d+)?)(?![\d.])/u);
+    return m&&Number(m[1])!==data.values[i];
+  }));
+}
 
 // Keep category bars for gaps, duplicates and mixed periods. Evenly spacing
 // such observations along a time axis would change what the data means.
@@ -54,6 +152,8 @@ function consecutivePeriods(labels,header) {
 }
 
 export function chartChoices(rows) {
+  const pair=explicitPair(rows);
+  if (pair) return [pair.kind];
   const s=comparisonSeries(rows);
   if (!s) return [];
   const {metric,values,labels,labelHeader,percent}=s;
@@ -81,12 +181,15 @@ export function comparisonLayout(n,kind='bars') {
 // Protect against editing a value or reordering rows and accidentally
 // displaying an old chart beside the newly saved numbers.
 export function comparisonMatches(record, rows, bounds, size) {
-  const data=comparisonSeries(rows);
-  if (!data || !bounds || data.column!==record.series?.column || data.metric!==record.series.metric ||
-      (record.series.labels && (data.labelHeader!==record.series.labelHeader || data.percent!==record.series.percent ||
-       (record.scene && record.scene!=='word-bars' && JSON.stringify(data.labels)!==JSON.stringify(record.series.labels)))) ||
-      JSON.stringify(data.values)!==JSON.stringify(record.series.values)) return false;
-  const {table}=comparisonLayout(data.values.length,record.scene?.replace(/^word-/,''));
+  const kind=record.scene?.replace(/^word-/,''), data=chartSeries(rows,kind), old=record.series;
+  if (!data || !bounds || !old || !(size?.width>0 && size?.height>0)) return false;
+  if (data.kind) {
+    if (Object.keys(data).some(k=>JSON.stringify(data[k])!==JSON.stringify(old[k]))) return false;
+  } else if (data.column!==old.column || data.metric!==old.metric ||
+      (old.labels && (data.labelHeader!==old.labelHeader || data.percent!==old.percent ||
+       (record.scene && record.scene!=='word-bars' && JSON.stringify(data.labels)!==JSON.stringify(old.labels)))) ||
+      JSON.stringify(data.values)!==JSON.stringify(old.values)) return false;
+  const {table}=comparisonLayout(data.values.length,kind);
   return ['x','y','w','h'].every(k=>{
     const scale=(k==='x'||k==='w') ? 1280/size.width : 720/size.height;
     return Math.abs(bounds[k]*scale-table[k])<1.0;

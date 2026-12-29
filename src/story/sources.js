@@ -52,6 +52,8 @@ export function sourceGuide(draft, assets) {
     const refs = (p.facts || p.sources || []).map(web).filter(Boolean);
     const note = p.direction || (p.motion?.kind !== 'photo' && p.motion?.reason);
     if (note) lines.push(plain(note), '');
+    if (p.weather) lines.push(p.weather.kind==='glass'?'窗上滑落的水滴是本地合成效果。':'画面中的降雨和灯光变化为本地合成效果。', '');
+    if (p.vignette==='reading') lines.push('窗边小景为本地绘制的阅读空间示意，未按实景比例绘制。','');
     if (p.caption) lines.push(plain(p.caption), '');
     if (refs.length) lines.push(refs.map((link, i) => `[${new URL(link).hostname.replace(/^www\./, '')} · 资料 ${i + 1}](${link})`).join('　'), '');
     const used = pictures(p, assets).map(item => {

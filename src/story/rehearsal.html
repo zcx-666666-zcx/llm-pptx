@@ -26,13 +26,21 @@ small,#stamp{color:var(--muted);font-size:13px}
 main{display:grid;grid-template-columns:minmax(0,1.24fr) minmax(345px,1fr);gap:clamp(22px,4vw,70px);padding:30px 0}
 aside{min-width:0}
 figure{margin:0;background:#071822;color:#fbfaf1;border-radius:7px;overflow:hidden}
-.screen{display:grid;grid-template-columns:minmax(0,1fr)}
+.screen{position:relative;display:grid;grid-template-columns:minmax(0,1fr);--split:50%;isolation:isolate}
 .screen img,.screen video{grid-area:1/1;width:100%;min-width:0;aspect-ratio:16/9;object-fit:contain;display:block}
 #shot{z-index:1;background:#071822}
 #frameNote{color:var(--brand);margin-left:.8em;white-space:nowrap}
 [hidden]{display:none!important}
-#view{background:transparent;color:#b6dedd;border:1px solid #6e989d;padding:4px 9px;font-size:13px;min-height:34px}
-.caption{display:flex;align-items:center;gap:12px;padding:0 14px 0 0}
+#views{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 13px;background:#102c35}
+#views button{background:transparent;color:#b6dedd;border-color:#6e989d;padding:4px 10px;font-size:14px;min-height:36px}
+#views button:hover,#views button[aria-pressed=true]{background:#d6f1e8;color:#053c3b;border-color:transparent}
+#splitNote{margin-left:auto;font-size:13px;color:#d8e4dc}
+.split #shot{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#divider{position:absolute;inset:0;z-index:3;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#seam{position:absolute;z-index:2;top:0;bottom:0;left:var(--split);width:2px;transform:translateX(-50%);background:white;box-shadow:0 0 0 1px #00121955;pointer-events:none}
+#seam::after{content:'‹  ›';white-space:pre;position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);text-align:center;color:#0b3136;font:700 21px/36px system-ui;width:36px;border-radius:50%;background:white;box-shadow:0 1px 9px #00202e6b}
+#divider:focus-visible+#seam::after{outline:3px solid var(--warm);outline-offset:3px}
+.caption{display:flex;align-items:center}
 .caption #live{flex:1;min-width:0;border-top:0}
 .moments{padding:8px 0 14px;margin:8px 0 4px;border-bottom:1px solid var(--hair)}
 .moments h3{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--muted)}
@@ -78,9 +86,11 @@ header{align-items:start;flex-direction:column;gap:12px;padding:16px 0}
 button{padding:6px 9px;font-size:14px}
 #play{min-width:5em}
 .line{grid-template-columns:86px minmax(0,1fr) 27px;gap:4px}
-.caption{gap:4px;padding-right:8px}
+.caption{gap:4px}
 .caption #live{padding:.6em .7em;font-size:17px}
-#view{padding:4px 6px;font-size:12px}
+#views{padding:6px 9px}
+#views button{min-height:40px}
+#splitNote{font-size:12px}
 #live{min-height:4em}
 nav button{flex-basis:113px}
 }
@@ -92,8 +102,11 @@ nav button{flex-basis:113px}
 <div class="actions"><button id="srt">导出 SRT</button><button id="vtt">导出 VTT</button><button class="primary" id="save">保存讲稿</button></div></header>
 <main>
 <aside>
-<figure><div class="screen"><img id="shot" alt=""><video id="film" playsinline muted preload="auto" aria-label="本次合成的横屏影片" hidden></video></div>
-<figcaption class="caption"><div id="live"></div><button id="view" hidden>看静态稿</button></figcaption></figure>
+<figure><div class="screen" id="screen"><img id="shot" alt=""><video id="film" playsinline muted preload="auto" aria-label="本次合成的横屏影片" hidden></video>
+<input id="divider" type="range" min="0" max="100" value="50" step="1" aria-label="静态稿与影片分界线" aria-describedby="splitNote" hidden><i id="seam" aria-hidden="true" hidden></i></div>
+<div id="views" role="group" aria-label="预览方式" hidden><button id="view" hidden>看静态稿</button><button id="compare" aria-pressed="false">静动对照</button>
+<span id="splitNote" hidden></span></div>
+<figcaption class="caption"><div id="live"></div></figcaption></figure>
 <div class="bar"><button id="back">上一页</button><button class="primary" id="play">开始排练</button><button id="next">下一页</button><output id="time"></output></div>
 <input type="range" id="progress" min="0" value="0" step="1" aria-label="整场排练时间">
 <div id="moments" class="moments" hidden><h3>本页动作　选一个时刻查看，再用「取此刻」调整句子</h3><div id="marks"></div></div>
@@ -118,9 +131,26 @@ const el=id=>document.getElementById(id);
 const {timeline,thumbs,checks,marks=[],video}=JSON.parse(el('payload').textContent);
 el('payload').remove();
 const pages=timeline.pages, history=[];
-let pos=0, pageIndex=-1, running=false, start=0, raf, active=-1;
+const first=Number(/^#slide=([1-9]\d?)$/.exec(location.hash)?.[1]);
+let pos=pages[first-1]?.startMs??0, pageIndex=-1, running=false, start=0, raf, active=-1;
 const film=el('film');
-let moving=false,poster=true;
+let moving=false,poster=true,compare=false;
+const divider=el('divider');
+function splitAt(amount){
+  const part=Math.max(0,Math.min(100,Math.round(amount)));
+  divider.value=String(part);
+  el('screen').style.setProperty('--split',part+'%');
+  divider.setAttribute('aria-valuetext','左侧静态稿 '+part+'%，右侧影片 '+(100-part)+'%');
+}
+divider.oninput=()=>splitAt(Number(divider.value));
+divider.addEventListener('pointerup',()=>divider.focus({preventScroll:true}));
+divider.addEventListener('keydown',e=>{
+  const step={ArrowLeft:-1,ArrowDown:-1,ArrowUp:1,ArrowRight:1}[e.key];
+  if(step && !e.metaKey && !e.altKey && !e.ctrlKey){
+    e.preventDefault();splitAt(Number(divider.value)+step*(e.shiftKey?5:1));
+  }
+});
+splitAt(50);
 const timeLabel=t=>new Date(t).toISOString().slice(14,22);
 const indexOf=t=>pages.reduce((n,p,i)=>p.startMs<=t?i:n,0);
 const weight=t=>Array.from(t).reduce((n,c)=>n+(/[\x00-\x7F]/.test(c)?.56:1),0);
@@ -151,7 +181,14 @@ function pause(){
 function displayFrame(usePoster){
   poster=usePoster;
   const cover=moving&&poster;
-  el('shot').hidden=moving&&!cover;
+  const split=moving&&compare&&!cover;
+  el('shot').hidden=moving&&!cover&&!split;
+  divider.hidden=el('seam').hidden=!split;
+  el('screen').classList.toggle('split',split);
+  el('compare').setAttribute('aria-pressed',String(compare));
+  el('compare').textContent=compare?'退出对照':'静动对照';
+  el('splitNote').hidden=!compare;
+  el('splitNote').textContent=cover?'播放或选取时刻后可对照':'左静右动，拖动白线';
   film.setAttribute('aria-hidden',String(!moving||cover));
   el('frameNote').hidden=!cover;
   if(cover)el('frameNote').textContent=pos===timeline.durationMs?'片尾预览':'页首预览';
@@ -164,20 +201,21 @@ function syncFilm(){
   if(moving)film.currentTime=Math.min((timeline.durationMs-1)/1000,Math.ceil(pos*24/1000)/24+.0001);
 }
 function view(show){
+  compare=false;
   pause();moving=show;film.hidden=!show;displayFrame(poster);
   el('view').textContent=show?'看静态稿':'看动效';
   el('mode').textContent=show?'选页时预览本页静态稿。播放或拖动进度条可查看实际转场。':'正在对照静态画面。';
   syncFilm();
 }
 function still(){
-  view(false);el('view').hidden=true;
+  view(false);el('view').hidden=el('views').hidden=true;
   el('mode').textContent='此浏览器无法播放排练影片。已切回静态画面，讲稿仍可编辑。';
 }
 if(video){
   film.addEventListener('error',still);
   film.addEventListener('loadeddata',()=>{
     if(!Number.isFinite(film.duration)||Math.abs(film.duration*1000-timeline.durationMs)>50){still();return;}
-    el('view').hidden=false;
+    el('view').hidden=el('views').hidden=false;
     if(!running)view(true);
   },{once:true});
   film.addEventListener('ended',()=>{
@@ -186,6 +224,11 @@ if(video){
     }
   });
   el('view').onclick=()=>view(!moving);
+  el('compare').onclick=()=>{
+    if(!moving)view(true);
+    compare=!compare;
+    displayFrame(poster);
+  };
   film.src=video;
 }
 function markButtons(n){

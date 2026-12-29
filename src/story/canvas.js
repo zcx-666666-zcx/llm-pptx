@@ -1,5 +1,6 @@
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { readFile } from 'node:fs/promises';
+import {weatherLayer} from './weather.js';
 import { sha256 } from './document.js';
 
 export const TAU = Math.PI * 2;
@@ -218,6 +219,14 @@ function morningLight(canvas,rand,right,white,variant){
   });
 }
 
+export function readingPlate(page) {
+  const text=page.title+'\n'+page.body;
+  return page.variant==='plate' && page.theme==='warm' && !page.caption &&
+    page.title.length<=17 && page.body.length>0 && page.body.length<=48 &&
+    /窗/u.test(text) && /桌/u.test(text) && /读|书房|图书|书架/u.test(text) &&
+    !/没有|不设|不放|不要|未设|未放|不存在|无窗|不靠窗/u.test(text);
+}
+
 export async function photoScene(page, file, scale = 1.5) {
   const { canvas, ctx } = stage(scale);
   const { variant } = page;
@@ -246,6 +255,13 @@ export async function photoScene(page, file, scale = 1.5) {
     const palette = warm?['#683B23','#773E28','#51372B']:['#153849', '#202948', '#07383B', '#3B2B26'];
     fill(ctx, gradient(ctx, right ? [1250, 0, 150, 650] : [0, 0, 1180, 640],
       [[0, warm?'#180E0A':'#061421'], [1, palette[Math.floor(rand() * palette.length)]]]));
+  }
+  if(full && file && page.weather){
+    return loop(canvas,weatherLayer(page.weather,rand));
+  }
+  if(page.vignette==='reading' && readingPlate(page)){
+    const {readingRoom}=await import('./folio.js');
+    return readingRoom(canvas,ctx,rand);
   }
   if((warm&&(file || white)) || (page.theme==='workshop' && file && full))return morningLight(canvas,rand,right,white,variant);
   const accent = white ? '#B64D16' : '#FFD098', blue = white ? '#187598' : '#8ADEFB';
