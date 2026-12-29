@@ -34,6 +34,8 @@ npm run proof:player -- "player-mobile.html" --engine msedge
 
 这两条命令使用电脑上已有的 Chrome 或 Edge。要另外测 Playwright 的 WebKit 构建，可运行 `npx playwright-core install webkit`，再指定 `--engine webkit`。这一安装会下载浏览器。测试脚本在无网络的浏览器上下文里打开本地文件，检查五个窗口尺寸、翻页、解码、减少动态效果、可用的逐项讲解和三维切换。`--play-through` 另在 1280 × 720 窗口连续播放并记录每一页和末页停播情况。
 
+对可信的 `revisions.html`，运行 `npm run proof:revisions -- "成品/revisions.html" --engine chrome --play-through`。可改为 `msedge` 或 `webkit`。脚本在离线视口下检查五种显示方式、逐页定位、拖动后的最终帧、像素差异和字幕。连播时核对页序、最后一帧和浏览器的掉帧统计。实际 PPTX 放映另行记录客户端、进入页面后的变化、循环和翻页。脚本只测试本地网页。
+
 对 3 页及以上的演示，脚本还会连按 19 次方向键。在 `viewports[].navigation` 查看切页期间的峰值。0.5.0 播放器在任一时刻只保留一个视频元素，转场最多同时保留两页。较早版本可能不满足这一项。
 
 报告和截图位于新建的 `artifacts/player-proof-*`。查看截图中的断行、遮挡和配色。录入测试结果时要写清使用的是模拟窗口、浏览器引擎还是真实设备。PPTX 另在目标客户端放映检查。

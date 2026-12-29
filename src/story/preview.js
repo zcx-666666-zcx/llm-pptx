@@ -32,7 +32,7 @@ async function masks(run, bytes, matches, color) {
   return res.detail.files.map(f => f.path);
 }
 
-async function pixels(file) {
+export async function pixels(file) {
   const im = await loadImage(await readFile(file));
   const c = createCanvas(im.width, im.height).getContext('2d');
   c.drawImage(im, 0, 0);
@@ -178,8 +178,11 @@ async function renderSegment(run, dir, m, matte, plan, target) {
     '-s', width + 'x' + height, '-r', String(rate), '-i', 'pipe:0', '-filter_complex', filter,
     '-map', '[out]', ...h264, '-crf', '15', target], { input: overlayStream(matte, cues, rate), timeout: 360000 });
   const info = await probeVideo(run.exec, target);
-  if (info.frames !== clip.frames || info.durationMs !== clip.durationMs) throw Error('预览和原片时长不一致');
-  return { page: m.page, scene: m.scene, file: path.basename(target), cues, ...info };
+  if (info.frames !== clip.frames || info.durationMs !== clip.durationMs || info.fps !== rate ||
+      info.audio || info.width !== width || info.height !== height) throw Error('预览和原片时长、帧率或画幅不一致');
+  await readClip(dir, m.record);
+  return { page: m.page, scene: m.scene, file: path.basename(target), cues, ...info,
+    sha256: sha256(await readFile(target)) };
 }
 
 
@@ -214,10 +217,11 @@ export async function joinSegments(run, segments, base, file) {
   return meta;
 }
 
-export async function makePreview(run, sceneDir, { static: input, matches, plan, sourceSha256 }) {
-  const visible = matches.filter(m => m.preserved !== '隐藏页');
-  const unbound = visible.filter(m => !m.target || !m.record.clip).map(m => m.page);
-  if (unbound.length) throw Error('以下页面没有匹配的连续场景，未擅自改动或跳过它们 ' + unbound.join('、'));
+// One render per matched slide, even when the same run also exports a
+// continuous film. Hidden or unmatched pages remain untouched in PPTX.
+export async function composeSegments(run, sceneDir, { static: input, matches, plan, sourceSha256 }) {
+  const selected = matches.filter(m => m.target && m.record.clip);
+  if (!selected.length) return [];
   const bytes = await readFile(input);
   if (sourceSha256 !== sha256(bytes)) throw Error('绘制预览前静态稿已变化，请基于当前稿重新编排');
   const dark = await masks(run, bytes, matches, '000000');
@@ -225,16 +229,42 @@ export async function makePreview(run, sceneDir, { static: input, matches, plan,
   const base = path.join(run.dir, 'segments');
   await mkdir(base);
   const segments = [];
-  for (const m of visible) {
+  for (const m of selected) {
     const id = two(m.page);
     const matte = unmatte(await pixels(dark[m.page - 1]), await pixels(light[m.page - 1]));
     const canvas = createCanvas(matte.width, matte.height);
     canvas.getContext('2d').putImageData(matte, 0, 0);
-    await writeFile(path.join(base, id + '.png'), canvas.toBuffer('image/png'), { mode: 0o600, flag: 'wx' });
+    const layer = canvas.toBuffer('image/png');
+    await writeFile(path.join(base, id + '.png'), layer, { mode: 0o600, flag: 'wx' });
     const segment = await renderSegment(run, sceneDir, m, matte, plan, path.join(base, id + '.mp4'));
+    segment.layerSha256 = sha256(layer);
     segments.push(segment);
     await writeJSON(path.join(base, 'index.json'), segments);
     process.stderr.write(`预览 ${id}  ${segment.frames} 帧\n`);
+  }
+  return segments;
+}
+
+export async function checkSegment(base, segment) {
+  const id = two(segment.page);
+  const file = path.join(base, id + '.mp4');
+  const layer = await readFile(path.join(base, id + '.png'));
+  if (segment.file !== id + '.mp4' || segment.layerSha256 !== sha256(layer) ||
+      segment.sha256 !== sha256(await readFile(file))) throw Error('合成镜头或前景已变化，请重新生成');
+  return { file, layer };
+}
+
+export async function makePreview(run, sceneDir, deck) {
+  const { static: input, matches, sourceSha256 } = deck;
+  const visible = matches.filter(m => m.preserved !== '隐藏页');
+  const unbound = visible.filter(m => !m.target || !m.record.clip).map(m => m.page);
+  if (unbound.length) throw Error('以下页面没有匹配的连续场景，未擅自改动或跳过它们 ' + unbound.join('、'));
+  const base = path.join(run.dir, 'segments');
+  const segments = deck.composed ?? await composeSegments(run, sceneDir, deck);
+  if (deck.composed) {
+    if (sourceSha256 !== sha256(await readFile(input)) || segments.length !== visible.length ||
+        segments.some((s,i) => s.page !== visible[i].page)) throw Error('预览的静态稿或镜头与保存的页序不一致');
+    for (const segment of segments) await checkSegment(base, segment);
   }
   const file = path.join(run.dir, 'preview.mp4');
   const meta = await joinSegments(run, segments, base, file);

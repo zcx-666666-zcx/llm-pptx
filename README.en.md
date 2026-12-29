@@ -1,10 +1,28 @@
 # llm-pptx
 
-[中文说明](README.md) · [Download the skill](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-skill.zip) · [One-minute reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4) · [Portrait reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4) · [Release files and checksums](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.5.0)
+[中文说明](README.md) · [Download the skill](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-skill.zip) · [One-minute reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4) · [Portrait reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4) · [Release files and checksums](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.6.0)
 
 Start with a Word document. Review an editable slide deck and save your changes. Then animate a signal as it moves between satellites, turn the small gear by hand, or point to the exact order count behind a change in a graph.
 
 ![A reading room, the four borrowing steps and a schedule driven by the original time intervals](docs/demo/night.gif)
+
+## Watch two projects offline
+
+[Download the screening room](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-studio.zip). Extract everything and open `放映室/index.html` in your browser. Watch the satellite handover, select a library scene, or compare two revisions. Both projects include their Word source, editable deck, slideshow with movies, lightweight interactive player, and a 720p film.
+
+![Screening room with four chapter controls and a moving satellite link](docs/demo/screening.jpg)
+
+## Play the PPTX in a meeting
+
+Download [Starlink with image credits](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-starlink-video.zip) or the [reading room presentation](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-night-video.pptx). Start a slide show. Each slide has a self-contained H.264 movie with text, charts and continuous motion. Advance manually. Test the presentation on the target computer first. To create this version, add `--mode video` to `animate`. Edit the saved static deck and regenerate to update the movie.
+
+## Compare two cuts at the same instant
+
+[Download the single-file viewer](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-revisions.html) and open it in a browser. At 18:32 the original schedule has moved on to group reading. The revision still allows people to pick a book. Play at quarter speed, drag the divider, press X for a pixel comparison or D for both versions.
+
+![Two schedules at 18:32, with four updated cells on three slides](docs/demo/revisions.jpg)
+
+To reproduce the comparison, download the [original audience package](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-night-audience.zip) and the [edited package](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-edited-audience.zip). Run `npm run story -- revisions "before.zip" "after.zip"` using their paths. Both packages need the same visible slide numbers, scene types and slide durations. FFmpeg and ffprobe are required. Check changes in pictures and typography visually.
 
 ## Try a presentation
 

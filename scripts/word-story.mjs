@@ -12,6 +12,7 @@ const help = `用法
   npm run story -- refresh 已改数值.pptx --scenes 场景目录 [--output 交付目录]
   npm run story -- animate 已微调.pptx [--scenes 场景目录] [--preview | --mobile] [--vertical] [--captions talk.json] [--mode loops|native|video]
   npm run story -- showcase 第一份/audience.zip 第二份/audience.zip [--title "离线放映厅"] [--output 交付目录]
+  npm run story -- revisions 原稿/audience.zip 改稿/audience.zip [--title "改稿对照"] [--output 交付目录]
 
 demo 使用星链 Word 示例，首次下载已核对的照片与纹理。缓存齐全后可加 --offline。
 --classic 在 demo 中保留原版示例。--reuse-images 在 make 中按原文段落复用本机缓存的已选网络配图。
@@ -29,10 +30,11 @@ rehearse 生成无需联网的排练页，支持修改讲解文案和时间。--
 --mobile 包含 --preview，另存 720p 视频和适合手机的放映文件。
 --audience 包含 --mobile，另存观众包 audience.zip。可配合 --vertical，一并提供带字幕的竖版。
 showcase 按输入顺序合并 1 至 12 份已核对的观众包，输出可离线搜索和连播的 index.html 及 showcase.zip。需要 ffprobe，含竖版时也使用 FFmpeg。
+revisions 比对页序、场景和逐页时长一致的两份观众包，输出同一时刻的双画面对照页和变动记录。需要 FFmpeg 与 ffprobe。
 --credits 公开署名.md 只随 --audience 使用。文件全文会进入观众包，须先检查内容和授权。
 --generic 对示例也走通用抽取。--output 指定新建运行目录的父目录。
 animate 不带场景目录时只为合适的对象增加原生入场动画。
-推荐 loops。video 为实验性嵌入视频，部分客户端可能只显示静态海报。`;
+推荐 loops。video 用保存的图文合成整页影片和海报，部分客户端可能只显示海报或停在尾帧。请在静态稿中改动后重新生成。`;
 
 try {
   const { values: v, positionals: args } = parseArgs({ allowPositionals: true, options: {
@@ -48,6 +50,11 @@ try {
   } });
   const [action, file] = args;
   if (v.help || !action) console.log(help);
+  else if(action==='revisions'){
+    if(Object.keys(v).some(k=>!['title','output'].includes(k)))throw Error(help);
+    const {revisionWorkflow}=await import('../src/story/revisions.js');
+    console.log(JSON.stringify(await revisionWorkflow(args.slice(1),v),null,2));
+  }
   else if(action==='showcase'){
     if(Object.keys(v).some(k=>!['title','output'].includes(k)))throw Error(help);
     const {showcaseWorkflow}=await import('../src/story/showcase.js');

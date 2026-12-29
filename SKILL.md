@@ -1,6 +1,6 @@
 ---
 name: llm-pptx
-description: 将 Word 制作成可编辑 PowerPoint，把保存后的 PPTX 编排为动态演示、互动网页、字幕和横竖屏视频，或将多份观众包汇成可搜索的离线放映厅。用于讲课、业务汇报、原理演示、改稿排练、观众包导出及不同模型分镜的核对。仅提取或润色普通文稿无需使用。
+description: 将 Word 制作成可编辑 PowerPoint，把保存后的 PPTX 编排为动态演示、互动网页、字幕和横竖屏视频，按帧比较两版改稿，或将多份观众包汇成可搜索的离线放映厅。用于讲课、业务汇报、原理演示、改稿排练、观众包导出及不同模型分镜的核对。仅提取或润色普通文稿无需使用。
 ---
 
 # 从文稿到放映
@@ -38,6 +38,8 @@ description: 将 Word 制作成可编辑 PowerPoint，把保存后的 PPTX 编�
 
 - 仅处理保存到磁盘的新副本。不要强制改写正在打开的文件。运行 `node scripts/codex-animation.js plan "微调后.pptx"` 检查页序、分组、对象 ID 和原有动画。手工修改的文字及图片位置以当前文件为准。
 - 有对应场景时运行 `node scripts/word-story.mjs animate "微调后.pptx" --scenes "原场景目录" --mobile --output "交付目录"`。默认输出原生文字入场和连续动图，手动换页。`--mobile` 同时生成 1080p 和 720p 版本。桌面预览可用 `--preview`。移动表格、替换底图或更改数据可能令旧动画失配，查看警告，重新核对原文和规格。不要绕过素材指纹或用旧画面冒充更新后的内容。
+- 用户希望 PPTX 有整页影片的效果、参考的是前端成片，或客户端只能显示静止动图时，用同一份保存稿与配套场景再执行 `animate`，加 `--mode video --preview`。保留静态稿与原生动画，给整页影片版单独命名。检查 `embedded/verification.json`、标题入场、循环、手动翻页以及跨页黑帧。整页短片覆盖在原对象上，修改时回到静态稿。未实测的客户端用 MP4 备用。
+- 若用户要比较两次制作，准备好同一项目两轮的 `--audience` 输出。运行 `node scripts/word-story.mjs revisions "原稿/audience.zip" "改稿/audience.zip" --output "交付目录"`。核对 `revisions.html` 与 `revisions.json`，点击改动页，比较表格和字幕。按 X 看像素差异，D 回到并排。仅换图或改版式也要检查全部页。不能对齐时分别放映两版，告知原因。转发前检查两份原稿中的内容和署名。
 - 只有 PPTX 时用 `animate "文件.pptx" --mode native`，保留隐藏页、已有动画和复杂对象。定制原生时间线需根据实际 `plan` 输出修改副本，用 `node scripts/codex-animation.js build "文件.pptx" --plan "方案.json"`。保持指纹、对象编号与手动翻页。已有动画只有在用户要求时才替换。
 - 对照静态和动态渲染，核查 `result.json`、`film-verification.json`、警告、独立副本编辑回读与资源记录。实际打开离线网页，检查播放、暂停、跳转、末页和手机布局。对有 3D 的页面测试拖动与复位。能播放时抽查视频和动图的开始、中间、结尾。逐项说明实际测试的软件、未验证的客户端及未采用动画的页面。不能用结构检查或视频播放代替 PowerPoint、WPS 放映验收。
 - 用 `--captions "talk.json"` 导入本次排练导出的讲稿，配合 `--preview`、`--mobile`、`--vertical` 或 `--audience`。改过 PPTX 后重新排练，勿手改文件指纹。竖屏按画面重新编排，逐页检查数字、字幕、图注与运动同步。横屏用同名 SRT / VTT，竖屏把字幕写入画面。视频无音轨。

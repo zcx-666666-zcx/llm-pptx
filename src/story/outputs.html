@@ -221,7 +221,7 @@ link(light?'mobilePlayer':'player','互动放映','show',null,true);
 link('rehearsal',files.video?'排练与字幕':'排练讲稿','script',null,true);
 link('static','可编辑静态稿','edit','另存副本后修改文字和表格');
 link('dynamic',mode==='video'?'嵌入视频版':'连续动画版','motion',
-  mode==='video'?'请先在放映设备上测试视频':'放映时画面循环，手动翻页');
+  mode==='video'?'整页影片包含已保存的图文。修改静态稿后请重新生成':'放映时画面循环，手动翻页');
 link('native','原生动画版','slide','使用幻灯片自带的动画效果');
 if(light)link('player','高清放映','show','在浏览器中打开 1080p 互动版',true);
 else link('mobilePlayer','轻量放映','mobile','在浏览器中打开 720p 互动版',true);

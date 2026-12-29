@@ -1,10 +1,26 @@
 # llm-pptx · 从 Word 到动态演示
 
-[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-skill.zip)　·　[看一分钟横屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4)　·　[看竖屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
+[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-skill.zip)　·　[看一分钟横屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4)　·　[看竖屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
 
 给一份 Word，先得到可以自己改字、换图的 PowerPoint。定稿后，让动画解释画面里的变化。讲齿轮时，观察小轮转一圈，大轮转了多少。讲星链时，跟着一张海上拍的照片，看信号如何从一颗卫星交给下一颗。
 
 ![从雨夜候车厅到阅读室、借阅四步和按实际分钟推进的日程，节选自导出影片](docs/demo/night.gif)
+
+## 先看动态效果
+
+[下载离线放映室](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-studio.zip)，完整解压后用浏览器打开 `放映室/index.html`。先看星链第 6 页移交信号，点「借阅四步」看连续动作，点「改稿对照」核对两个版本。包里有两份 Word、可编辑的静态 PPTX、逐页影片版 PPTX、轻量互动网页和 720p 成片。
+
+![放映室展示星链信号交接和四个片段入口](docs/demo/screening.jpg)
+
+## 用演示软件直接播放
+
+下载 [星链 · 12 页，含图片署名](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-starlink-video.zip) 或 [夜读 · 7 页](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-night-video.pptx)。解压星链后打开 PPTX，从第一页开始放映。进入每页时播放一段带文字、图表的短片，用方向键手动换页。星链第 6 页展示卫星如何接力，夜读第 5 页展示怎样留出十分钟换场。目标电脑需支持内嵌 H.264，现场请先试放。
+
+## 改了五分钟，动画跟上了吗？
+
+**[下载单文件改稿对照页](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-revisions.html)**，用浏览器打开。夜读的共读开始时间从 18:30 推迟到 18:35。打开时，左右两版都停在 18:32。左边已进入共读，右边还在选书。按空格继续，按 X 找出画面差异，按 D 回到并排。
+
+![改稿对照页同时显示 18:32 的原稿和改稿，底部列出三页的四处修改](docs/demo/revisions.jpg)
 
 ## 先试一份成品
 
@@ -63,7 +79,7 @@ npm run story -- showcase "第一讲/audience.zip" "第二讲/audience.zip" --ti
 
 使用 [Node.js](https://nodejs.org/) 22.16 或更新版本。制作可编辑稿需要 [GenOffice 及其 CLI](https://github.com/genspark-ai/genoffice/releases)。要导出动态媒体，另装含 libx264 的 [FFmpeg 与 ffprobe](https://ffmpeg.org/download.html)。只提取文稿、校对分镜时，安装 Node.js 和项目依赖即可。
 
-**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
+**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
 
 **作为命令行工具使用**　解压到任意工作目录，或克隆仓库。进入含 `package.json` 的目录，运行下面的命令。Windows PowerShell 如限制脚本运行，使用 `npm.cmd` 代替 `npm`。
 
@@ -106,6 +122,8 @@ npm run story -- animate "微调后.pptx" --scenes "交付/本次目录/scenes" 
 不改字幕可省略 `--captions "talk.json"`。只在自己电脑试放时，把 `--audience --credits "公开署名.md"` 换成 `--mobile` 即可。打开新生成的排练页可对照影片微调，再次导出时沿用已保存的 PPTX。
 
 - **现场讲解**用 `story.pptx`。标题和文字走原生时间轴，持续运动用透明循环动图。需要客户端支持 GIF 放映。另有只用原生动画的 `animated.pptx`。
+- **在 PPT 里播放完整画面**可在 `animate` 命令加 `--mode video`。用 `static.pptx` 继续改稿，定稿后再生成。嵌入的每段影片都是一个整体，支持情况见[设备与实测](docs/compatibility.md)。
+- **核对两个版本**用 `npm run story -- revisions "原稿/audience.zip" "改稿/audience.zip" --output "交付"`。两版需有相同的可见页码、场景类型和逐页时长。可试用上表的夜读观众包与[改表后的观众包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.6.0/llm-pptx-0.6.0-edited-audience.zip)。
 - **互动讲解**用 `player.html`。← → 翻页，空格暂停，G 选页，A 连播。V 开关字幕，C 逐步讲解，3 进入当前页的互动功能。这些交互仅在网页提供。
 - **对外分享**可用 `audience.zip`，只含轻量网页、视频、字幕、使用说明、许可、校验清单以及选定的署名。包内不放 Word、PPTX 和讲者备注。请先核对画面、字幕、照片与授权。命令只在本机生成文件。
 - **只有现成 PPTX** 时运行 `npm run story -- animate "已有.pptx" --mode native`。原有动画和隐藏页默认保留。替换了底图或数据后应核对匹配报告，数据图需从新数据重新生成。
@@ -125,6 +143,6 @@ npm run story -- animate "微调后.pptx" --scenes "交付/本次目录/scenes" 
 
 ## 参与与许可
 
-[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.5.0)
+[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.6.0)
 
 原创部分采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。第 2 条排除 Anthropic 及条款定义的相关主体，第 2(c) 条说明独立用户为自身目的选择工具的范围。该限制与 [OSI 开源定义第 5 条](https://opensource.org/osd)不相符，本项目按**源码公开（source-available）**分发。第三方库、模板与图片遵循[各自的许可和署名](THIRD_PARTY_NOTICES.md)。

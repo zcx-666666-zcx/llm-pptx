@@ -124,7 +124,7 @@ async function readFrames(html){
   return {frames,player:Buffer.from(head+data+tail)};
 }
 
-export async function decodeAudience(bytes){
+export async function decodeAudience(bytes,{revisions=false}={}){
   if(!bytes.length||bytes.length>maxArchive)throw Error('单份观众包上限为 256 MiB');
   let zip;
   try{zip=await JSZip.loadAsync(bytes);}catch{throw Error('无法读取观众包，请提供原始 audience.zip');}
@@ -162,6 +162,14 @@ export async function decodeAudience(bytes){
       throw Error('播放器缩略图格式不符');
     files.set(two(i+1)+'.jpg',b);
   }
+  if (revisions) {
+    // Never hand the player HTML or its executable parts to the comparison
+    // renderer. Only these visible fields can be used as review hints.
+    const fields=frames.map(({scene,text,rows,cues})=>({
+      scene,text,rows,times:cues?.kind==='table'?cues.times:undefined
+    }));
+    return {files,film,fields};
+  }
   return {files,film};
 }
 
@@ -173,7 +181,7 @@ export async function collectionIndex(title,films){
   return template.replace('__HASH__',hash).replace('__COLLECTION__',()=>inlineData({title,films}));
 }
 
-async function checkedMovie(run,file,film,portrait){
+export async function checkedMovie(run,file,film,portrait){
   // Constrain the probe to a local ISO-BMFF file, with no playlist lookups.
   const inspect=(program,args)=>run.exec(program,['-protocol_whitelist','file','-f','mov',...args],{timeout:30000});
   const info=await probeVideo(inspect,file);

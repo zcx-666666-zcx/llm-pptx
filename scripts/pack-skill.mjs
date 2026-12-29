@@ -10,7 +10,7 @@ const runtime=['@napi-rs/canvas','@xmldom/xmldom','image-size','jszip','omggif',
 const storyModules=[
   'artwork','brew','canvas','charts','comparison','direction','document','editorial','gallery','globe','images','layout','loops',
   'captions','composition','drive','folio','handwheel','mechanics','motion','player','portrait','posters','preview','principles','qa','quality','rechart','reviews','run','snapshot','sorter','sources',
-  'audience','explore','outputs','reflow','showcase','spacecraft','tables','video','viewport','visuals','weather','workflow'
+  'audience','explore','film','outputs','reflow','revisions','showcase','spacecraft','tables','video','viewport','visuals','weather','workflow'
 ];
 
 // A selection, never a recursive copy of the working tree. No credentials,
@@ -21,7 +21,7 @@ export const skillFiles=[
   'scripts/codex-animation.js','scripts/word-story.mjs',
   'src/ambient-media.js','src/animation-v2.js','src/animation.js','src/codex-workflow.js','src/doctor.js',
   'src/llm.js','src/office-command.js','src/package.js','src/run-resources.js','public/stream.js',
-  'src/story/outputs.html','src/story/player.html','src/story/rehearsal.html','src/story/showcase.html',...storyModules.map(name=>'src/story/'+name+'.js'),
+  'src/story/outputs.html','src/story/player.html','src/story/rehearsal.html','src/story/showcase.html','src/story/revisions.html',...storyModules.map(name=>'src/story/'+name+'.js'),
   'examples/night/night.docx','examples/night/night.md','examples/night/credits.md',
   ...['01.png','02.png','07.png','brief.json'].map(name=>'examples/night/illustrations/'+name),
   'examples/dispatch/dispatch.docx','examples/dispatch/dispatch.md',

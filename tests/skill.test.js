@@ -35,6 +35,8 @@ test('skill package is reproducible, has a pinned offline workflow and excludes 
   assert(editor.includes('location.hash'),'排练应从入口所选页开始');
   for(const text of ['导出 SRT','页首预览','片尾预览','静动对照'])assert(editor.includes(text),text);
   assert((await read('src/story/showcase.html')).includes('搜索标题或字幕'));
+  assert((await read('src/story/revisions.html')).includes('改稿对照'));
+  assert((await read('src/story/revisions.js')).includes('revisionWorkflow'));
   assert((await read('src/story/outputs.html')).includes('逐页预览'));
   assert((await read('scripts/word-story.mjs')).includes('showcaseWorkflow'));
   for(const example of ['coffee','mechanics','night']){
@@ -133,4 +135,90 @@ test('omitting a dependent module blocks packaging before release',async()=>{
   assert.throws(()=>checkImports('src/story/workflow.js',code,filtered),/qa\.js/);
   assert.throws(()=>checkImports('scripts/start.mjs',"await import('../src/omitted.js')"),/omitted/);
   checkImports('src/story/workflow.js',code);
+});
+
+function revisionPair() {
+  const input={
+    film:{pages:[{label:'迎客',page:2,startMs:0,durationMs:12000,
+      cues:[{atMs:0,text:'自由选书　18:00–18:30'},{atMs:1750,text:'邻里共读　18:30–19:10'}]}],durationMs:12000},
+    fields:[{scene:'word-agenda',text:'开放时间',times:[857,2857],
+      rows:[['活动','开始','结束'],['自由选书','18:00','18:30'],['邻里共读','18:30','19:10']]}]
+  };
+  const changed=structuredClone(input);
+  changed.fields[0].rows[1][2]=changed.fields[0].rows[2][1]='18:35';
+  changed.film.pages[0].cues=[{atMs:0,text:'自由选书　18:00–18:35'},{atMs:2000,text:'邻里共读　18:35–19:10'}];
+  return [input,changed];
+}
+test('revision comparison seeks the frame between the two activity changes and counts cells once',async()=>{
+  const {revisionPlan}=await import('../src/story/revisions.js');
+  const [a,b]=revisionPair(),plan=revisionPlan(a,b);
+  assert.equal(plan.pages[0].page,2);
+  assert.equal(plan.pages[0].atMs,1875);
+  assert.equal(plan.counts.cells,2);
+  assert.equal(plan.counts.captionPages,1);
+  assert.equal(plan.pages[0].changes[0].before,'18:30');
+  assert.equal(plan.pages[0].changes[0].after,'18:35');
+  assert.match(plan.pages[0].changes[0].name,/自由选书.*结束/);
+  assert.deepEqual(revisionPlan(a,a).counts,{cells:0,captionPages:0,changedPages:0});
+  assert.notDeepEqual(a,b);
+});
+test('review of a changed row seeks its actual timed highlight and does not confuse a reorder with cell edits',async()=>{
+  const {revisionPlan}=await import('../src/story/revisions.js');
+  const [a,b]=revisionPair();
+  b.film=structuredClone(a.film);
+  b.fields[0].rows[1][2]='18:30';
+  const checked=revisionPlan(a,b);
+  assert.equal(checked.pages[0].atMs,2857);
+  assert.equal(checked.counts.cells,1);
+  assert.equal(checked.counts.captionPages,0);
+  b.fields[0].rows.reverse();
+  const moved=revisionPlan(a,b);
+  assert.equal(moved.counts.cells,0);
+  assert(moved.pages[0].structureChanged);
+  assert.equal(moved.counts.changedPages,1);
+});
+test('a sub-frame subtitle shift cannot promise a visible intermediate frame',async()=>{
+  const {revisionPlan}=await import('../src/story/revisions.js');
+  const [a,b]=revisionPair();
+  a.film.pages[0].cues[1].atMs=1751;
+  b.film.pages[0].cues[1].atMs=1758;
+  const p=revisionPlan(a,b).pages[0];
+  assert.deepEqual(p.shift,[1751,1758]);
+  assert.equal(p.betweenFrames,true);
+  assert.equal(p.atMs,1792);
+  a.film.pages[0].cues[1].atMs=1748;
+  b.film.pages[0].cues[1].atMs=1751;
+  const q=revisionPlan(a,b).pages[0];
+  assert.equal(q.betweenFrames,false);
+  assert.equal(q.atMs,1750);
+});
+test('review rejects mismatched timelines, malformed rows, unsafe input and ambiguous ordering',async()=>{
+  const {revisionPlan,revisionWorkflow}=await import('../src/story/revisions.js');
+  for(const mutate of [
+    b=>b.film.pages[0].page=1, b=>b.film.pages[0].startMs=3, b=>b.film.durationMs=24000,
+    b=>b.fields[0].scene='word-bars', b=>b.fields[0].rows[1][0]={value:'x'},
+    b=>b.fields[0].times[0]=12001, b=>b.film.pages.push(b.film.pages[0])
+  ]){
+    const [a,b]=revisionPair();mutate(b);
+    assert.throws(()=>revisionPlan(a,b),/页序|时长|场景|表格|时间/);
+  }
+  await assert.rejects(revisionWorkflow(['a.pptx','b.zip']),/观众包/);
+  await assert.rejects(revisionWorkflow(['a.zip']),/观众包/);
+  await assert.rejects(revisionWorkflow(['a.zip','b.zip'],{title:'/home/private'}),/标题/);
+});
+test('revision viewer escapes both sources, has a pinned script and uses only one video clock',async()=>{
+  const {revisionPlan,revisionHTML}=await import('../src/story/revisions.js');
+  const [a,b]=revisionPair();
+  b.film.pages[0].label='</script><script>bad()</script>';
+  const html=await revisionHTML(revisionPlan(a,b),Buffer.from('movie'),['A </script> $&','B']);
+  assert(!html.includes('<script>bad()'));
+  assert(!html.includes('A </script>'));
+  assert.equal((html.match(/<video\b/g)||[]).length,1);
+  assert(html.includes('data:video/mp4;base64,bW92aWU='));
+  assert(html.includes('data-mode="difference"'));
+  const script=html.match(/<script id="controls">([\s\S]+?)<\/script>/)[1];
+  new Script(script);
+  const hash=createHash('sha256').update(script.replaceAll('\r\n','\n')).digest('base64');
+  assert(html.includes("script-src 'sha256-"+hash+"'"));
+  assert(!script.includes('.innerHTML'));
 });
