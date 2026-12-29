@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+// Development check for a trusted local export. Each run edits a browser
+// copy and reads the downloads from its temporary context. No deck is saved.
+import {chromium,webkit} from 'playwright-core';
+import {parseArgs} from 'node:util';
+import assert from 'node:assert/strict';
+import {mkdir,mkdtemp,realpath,stat,readFile,writeFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {dirname,join,resolve} from 'node:path';
+import {validateCaptions,subtitleFile} from '../src/story/captions.js';
+
+const {values,positionals}=parseArgs({allowPositionals:true,options:{
+  engine:{type:'string',default:'chrome'},output:{type:'string',default:'artifacts'},
+  page:{type:'string'},help:{type:'boolean',short:'h'}
+}});
+const {engine}=values;
+if(values.help||positionals.length!==1||!['chrome','msedge','webkit','chromium'].includes(engine)||
+  (values.page!==undefined&&!/^[1-9]\d?$/.test(values.page))){
+  console.log('npm run proof:rehearsal -- rehearsal.html [--page 2] [--engine chrome|msedge|webkit|chromium] [--output artifacts]');
+  process.exit(values.help?0:2);
+}
+const file=await realpath(positionals[0]);
+if(!/\.html$/i.test(file)||!(await stat(file)).isFile())throw Error('请指定本项目导出的本地排练页');
+const original=JSON.parse(await readFile(join(dirname(file),'talk.json'),'utf8'));
+const draft=validateCaptions(original,original);
+const index=values.page?draft.pages.findIndex(p=>p.page===Number(values.page)):0;
+if(index<0)throw Error('讲稿中没有这一页');
+const page=draft.pages[index];
+const root=resolve(values.output);
+await mkdir(root,{recursive:true});
+const dir=await mkdtemp(join(root,'rehearsal-proof-'));
+const report={engine,page:page.page,complete:false,networkRequests:0,errors:[],viewports:[]};
+const browser=engine==='webkit'?await webkit.launch():await chromium.launch({
+  channel:engine==='chromium'?undefined:engine
+});
+report.version=browser.version();
+console.log(dir);
+
+async function check(name,width,height,touch) {
+  const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,
+    offline:true,acceptDownloads:true});
+  const p=await ctx.newPage();
+  p.setDefaultTimeout(20000);
+  p.on('pageerror',e=>report.errors.push(e.message.slice(0,180)));
+  p.on('request',r=>{if(/^https?:/i.test(r.url()))report.networkRequests++});
+  await p.goto(pathToFileURL(file).href);
+  const el=id=>p.locator('#'+id);
+  const click=locator=>touch?locator.tap():locator.click();
+  assert.equal(await p.locator('#pages button').count(),draft.pages.length);
+  await click(p.locator('#pages button').nth(index));
+  assert.equal(await el('label').textContent(),page.label);
+  const movie=await el('film').evaluate(v=>v.hasAttribute('src'));
+  if(movie)await el('film').waitFor({state:'visible'});
+  const markers=p.locator('#marks button'),n=await markers.count();
+  const info={name,width,height,touch,movie,markers:n,snapped:false};
+  const inputs=p.locator('#lines input');
+  for(let i=0;i<n;i++){
+    await click(markers.nth(i));
+    const ms=Number(await el('progress').inputValue()),t=ms-page.startMs;
+    assert(t>=0 && t<page.durationMs);
+    if(movie){
+      await p.waitForFunction(()=>!document.querySelector('#film').seeking);
+      const actual=await el('film').evaluate(v=>v.currentTime*1000);
+      assert(Math.abs(actual-ms)<45,'动作点与播放时间相差超过一帧');
+    }
+    const k=page.cues.findIndex((c,j)=>j>0 && t-page.cues[j-1].atMs>=600 &&
+      (page.cues[j+1]?.atMs??page.durationMs)-t>=600);
+    if(k<1)continue;
+    const original=page.cues[k].atMs;
+    const late=Math.min((page.cues[k+1]?.atMs??page.durationMs)-600,t+140);
+    const alt=late>t?late:Math.max(page.cues[k-1].atMs+600,t-140);
+    if(alt===t)continue;
+    const input=inputs.nth(k);
+    await input.fill(String(alt/1000));await input.press('Tab');
+    await click(markers.nth(i));
+    await click(p.locator('#lines .snap').nth(k-1));
+    assert.equal(Number(await input.inputValue()),t/1000);
+    await click(el('undo'));assert.equal(Number(await input.inputValue()),alt/1000);
+    if(alt!==original)await click(el('undo'));
+    assert.equal(Number(await input.inputValue()),original/1000);
+    await click(markers.nth(i));
+    info.snapped=true;break;
+  }
+  await p.screenshot({path:join(dir,name+'.jpg'),fullPage:true,quality:88});
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth)<=width+1,'排练页水平溢出');
+  if(movie){
+    await click(el('view'));assert(await el('shot').isVisible() && await el('film').isHidden());
+    await click(el('view'));assert(await el('film').isVisible() && await el('shot').isHidden());
+  }
+  await click(p.locator('#lines .jump').first());
+  await click(el('play'));
+  await p.waitForFunction(start=>Number(document.querySelector('#progress').value)>start+400,page.startMs);
+  await click(el('play'));
+  assert.equal(await el('play').textContent(),'开始排练');
+  if(movie)assert(await el('film').evaluate(v=>v.paused && Math.abs(v.currentTime*1000-Number(document.querySelector('#progress').value))<250));
+  const first=p.locator('#lines textarea').first(),text='测试讲解与字幕同步。';
+  await first.fill(text);await click(p.locator('#lines .jump').first());
+  assert.equal(await el('live').textContent(),text);
+  if(!touch) {
+    const expected=structuredClone(draft);expected.pages[index].cues[0].text=text;
+    for(const key of ['save','srt','vtt']){
+      const [download]=await Promise.all([p.waitForEvent('download'),click(el(key))]);
+      const bytes=await readFile(await download.path(),'utf8');
+      if(key==='save')assert.deepEqual(validateCaptions(JSON.parse(bytes),draft),expected);
+      else assert.equal(bytes,subtitleFile(expected,key==='vtt'));
+    }
+    info.exported=true;
+    await el('progress').evaluate(e=>{e.value=Number(e.max)-650;e.dispatchEvent(new Event('input'))});
+    await click(el('play'));
+    await p.waitForFunction(()=>document.querySelector('#play').textContent==='重新排练');
+    await click(el('play'));
+    await p.waitForFunction(()=>Number(document.querySelector('#progress').value)<3000);
+    await click(el('play'));
+    info.replayed=true;
+  }
+  await click(el('undo'));assert.equal(await first.inputValue(),page.cues[0].text);
+  await ctx.close();
+  report.viewports.push(info);
+  console.log(name,info.movie?'video':'stills',n,'marks',info.snapped?'timing checked':'');
+}
+
+try {
+  await check('desktop',1366,850,false);
+  await check('phone',390,844,true);
+  await check('compact',320,615,true);
+  assert.equal(report.networkRequests,0);
+  assert.deepEqual(report.errors,[]);
+  report.complete=true;
+}finally{
+  await writeFile(join(dir,'report.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600});
+  await browser.close();
+}

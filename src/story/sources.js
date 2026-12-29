@@ -67,7 +67,7 @@ export function sourceGuide(draft, assets) {
   if (registry.size) {
     lines.push('## 图像署名与许可', '');
     for (const [text, { number, pages }] of registry) {
-      lines.push(`- **图 ${number}**　${text}。用于第 ${[...pages].join('、')} 页。`);
+      lines.push(`- **图 ${number}**　${text.replace(/。+$/u,'')}。用于第 ${[...pages].join('、')} 页。`);
     }
   }
   return lines.join('\n').trimEnd() + '\n';

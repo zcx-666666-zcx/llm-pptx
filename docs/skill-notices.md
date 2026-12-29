@@ -19,6 +19,7 @@
 
 ## 示例
 
+- 《转一圈，能做什么？》的工坊开场和结尾使用 OpenAI Image 生成。齿轮、皮带、齿条和曲柄滑块由代码按示意几何绘制。原理资料见 `examples/mechanics/review.json`。插图中的零件仅供示意。
 - 《一只包裹的夜班》使用虚构站点和模拟数据。《阳光的去向》为教学示意，参考资料在 `examples/energy/review.json`。这两套示例的场景由本项目的代码绘制。
 - 《开店前的第一杯》讲述一家虚构咖啡店开门前的故事。四张配图使用 OpenAI Image 生成，作为示意随样例提供，未使用真实品牌或门店照片。滤杯剖面使用程序绘制。
 - `examples/starlink-film/deployment.jpg` 与随附 Word 内相同的照片来自 [Official SpaceX Photos](https://commons.wikimedia.org/wiki/File:Starlink_Mission_(47926144123).jpg)，按 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) 提供。

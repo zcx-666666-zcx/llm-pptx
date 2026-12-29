@@ -8,6 +8,7 @@ import { sha256 } from './document.js';
 import { readJSON, writeJSON } from './run.js';
 import { readClip } from './video.js';
 import { addLoops } from './loops.js';
+import { mechanismMatches } from './mechanics.js';
 import { sceneCue, countMatches } from './direction.js';
 import { comparisonMatches,chartKinds } from './comparison.js';
 
@@ -72,7 +73,12 @@ export async function inspectScenes(bytes, library = { scenes: [] }) {
         const digest = sha256(await zip.file(part).async('nodebuffer'));
         const record = byDigest.get(digest);
         if (record && safeBackdrop(pic, obj.bounds, plan.size)) {
-          if (record.scene==='word-count' && !countMatches(record,page.objects)) {
+          if (!mechanismMatches(record,page.objects,plan.size)) {
+            item.reason='已保存页面的机构说明或齿数与原传动示意不符，已保留静态底图。请先核对文稿并重新生成这一页';
+            page.warnings.push(item.reason);
+            continue;
+          }
+          if (record.scene==='word-count' && !countMatches(record,page.objects,plan.size)) {
             item.reason='计数文字与原标记不一致。请核对数量和单位，更新 Word 后重新生成该图';
             page.warnings.push(item.reason);
             continue;

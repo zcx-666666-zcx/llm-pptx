@@ -10,10 +10,10 @@ import assert from 'node:assert/strict';
 
 const {values:options,positionals:args}=parseArgs({allowPositionals:true,options:{
   engine:{type:'string',default:'chrome'},output:{type:'string',default:'artifacts'},
-  'play-through':{type:'boolean'},help:{type:'boolean',short:'h'}
+  'play-through':{type:'boolean'},'play-only':{type:'boolean'},help:{type:'boolean',short:'h'}
 }});
 if(options.help||args.length!==1||!['chrome','msedge','webkit','chromium'].includes(options.engine)){
-  console.log('npm run proof:player -- player.html [--engine chrome|msedge|webkit|chromium] [--play-through] [--output artifacts]');
+  console.log('npm run proof:player -- player.html [--engine chrome|msedge|webkit|chromium] [--play-through | --play-only] [--output artifacts]');
   process.exit(options.help?0:2);
 }
 const target=await realpath(args[0]);
@@ -30,13 +30,38 @@ const browser=engine==='webkit'?await webkit.launch():await chromium.launch({
 report.version=browser.version();
 console.log(dir);
 
-async function open({width,height,touch=false,reduced=false,blocked=false}) {
+async function open({width,height,touch=false,reduced=false,blocked=false,measure=false}) {
   const ctx=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,
     offline:true,reducedMotion:reduced?'reduce':'no-preference',acceptDownloads:false});
   const p=await ctx.newPage();
   p.setDefaultTimeout(25000);
   p.on('pageerror',e=>report.errors.push(e.message.slice(0,180)));
   p.on('request',r=>{if(/^https?:/i.test(r.url()))report.networkRequests++;});
+  if(measure)await p.addInitScript(()=>{
+    // Media timestamps measure distinct callback frames. VideoPlaybackQuality
+    // uses an engine-specific counter. Neither is a display capture.
+    window.playbackTotals=[];
+    const counters=new WeakMap();
+    function track(v){
+      if(v.tagName!=='VIDEO'||counters.has(v))return;
+      const state={times:new Set(),callbacks:0};
+      counters.set(v,state);
+      function frame(_,info){
+        state.callbacks++;
+        state.times.add(info.mediaTime);
+        if(!v.ended)v.requestVideoFrameCallback(frame);
+      }
+      v.requestVideoFrameCallback?.(frame);
+    }
+    for(const name of ['loadedmetadata','play'])
+      document.addEventListener(name,({target})=>track(target),true);
+    document.addEventListener('ended',({target:v})=>{
+      if(v.tagName!=='VIDEO')return;
+      const q=v.getVideoPlaybackQuality?.(),state=counters.get(v);
+      window.playbackTotals.push({duration:v.duration,total:q?.totalVideoFrames,dropped:q?.droppedVideoFrames,
+        callbacks:state?.callbacks,uniqueMediaTimes:state?.times.size});
+    },true);
+  });
   if(blocked)await p.addInitScript(()=>{
     const get=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(type,...rest){
@@ -62,6 +87,13 @@ async function fit(p) {
       const r=b.getBoundingClientRect();
       return r.width && (r.left< -1||r.right>innerWidth+1||r.top< -1||r.bottom>innerHeight+1);
     }).map(b=>b.id);
+    const buttons=Array.from(document.querySelectorAll('#toolbar button:not([hidden]),#seek'))
+      .filter(b=>b.getBoundingClientRect().width>0);
+    for (const [i,first] of buttons.entries())for(const second of buttons.slice(i+1)){
+      const a=first.getBoundingClientRect(),b=second.getBoundingClientRect();
+      if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 &&
+         Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)misses.push(first.id+' × '+second.id);
+    }
     if(document.documentElement.scrollWidth>innerWidth+1||document.documentElement.scrollHeight>innerHeight+1)misses.push('document');
     return misses;
   });
@@ -81,10 +113,19 @@ async function viewport(name,width,height,touch,reduced,blocked){
   await p.waitForFunction(()=>document.querySelector('video')?.currentTime>1.35);
   await p.locator('#toggle').click();
   item.media=await p.locator('video').evaluate(v=>({
-    at:v.currentTime,decoded:v.getVideoPlaybackQuality?.().totalVideoFrames,width:v.videoWidth,paused:v.paused
+    at:v.currentTime,total:v.getVideoPlaybackQuality?.().totalVideoFrames,width:v.videoWidth,paused:v.paused
   }));
   assert(item.media.paused&&item.media.width>0&&item.media.at>0);
   assert.equal(await p.locator('#transcript').isVisible(),height>width);
+  if(await p.locator('#cc').isVisible()){
+    await p.locator('#cc').click();
+    assert(await p.locator('#subtitles').isVisible());
+    assert((await p.locator('#subtitles').textContent()).trim());
+    item.captions=true;
+    await fit(p);
+    await p.keyboard.press('v');
+    assert(!(await p.locator('#subtitles').isVisible()));
+  }
   await fit(p);
   await p.screenshot({path:join(dir,name+'.png')});
   let checkedModel=false;
@@ -97,16 +138,61 @@ async function viewport(name,width,height,touch,reduced,blocked){
       await ready(p,n);
     }
     await fit(p);
-    if(!checkedModel && await p.locator('#inspect').isVisible()){
+    const inspect=p.locator('#inspect'),label=await inspect.textContent();
+    if(await inspect.isVisible()&&['试算','对比'].includes(label)){
+      const box=p.locator('#experiment');
+      const paused=await p.locator('video').evaluate(v=>v.paused);
+      await inspect.click();
+      await box.waitFor({state:'visible'});
+      assert(await p.locator('video').evaluate(v=>v.paused));
+      const output=p.locator('#experimentValue');
+      const before=await output.textContent();
+      if(label==='试算'){
+        const sliders=box.locator('input');
+        await sliders.first().focus();
+        await p.keyboard.press('End');
+        if(await output.textContent()===before)await p.keyboard.press('Home');
+      }else{
+        const controls=box.locator('select');
+        const options=await controls.last().locator('option').count();
+        assert(options>=3);
+        await controls.last().selectOption('0');
+        assert.match(await output.textContent(),/^0( 个百分点)?$/u);
+        await controls.last().selectOption('1');
+        if(await output.textContent()===before)await controls.last().selectOption('0');
+      }
+      const after=await output.textContent();
+      assert.notEqual(before,after);
+      assert(await box.evaluate(d=>d.scrollWidth<=d.clientWidth+1 && d.getBoundingClientRect().right<=innerWidth+1));
+      await p.screenshot({path:join(dir,name+'-experiment-'+n+'.png')});
+      await p.locator('#experimentSwap').click();
+      const swapped=await output.textContent();
+      if(label==='试算')assert.equal(swapped,after);
+      else assert.equal(swapped,after.replace(/^[+−]/u,ch=>ch==='+'?'−':'+'));
+      await p.locator('#experimentReset').click();
+      assert.equal(await output.textContent(),before);
+      await p.locator('#closeExperiment').click();
+      await box.waitFor({state:'hidden'});
+      await p.waitForFunction(start=>document.querySelector('video').paused===start,paused);
+      assert((await p.locator('#counter').textContent()).startsWith(String(n).padStart(2,'0')));
+      (item.experiments??=[]).push({page:n,before,after,swapped});
+    }else if(await inspect.isVisible() && (!checkedModel || label==='手动')){
       checkedModel=true;
       await p.locator('#inspect').click();
       if(await p.locator('canvas.live').count()){
-        assert(!blocked);
+        const drive=await p.locator('canvas.handwheel').count();
+        assert(!blocked||drive);
         const box=await screen.boundingBox();
         const x=box.x+box.width*.72,y=box.y+box.height*.47;
+        const before=await p.locator('video').evaluate(v=>v.currentTime);
         await p.mouse.move(x,y);await p.mouse.down();
         await p.mouse.move(x-box.width*.24,y+box.height*.11,{steps:6});await p.mouse.up();
-        await p.screenshot({path:join(dir,name+'-model.png')});
+        if(drive){
+          const pose=await p.locator('video').evaluate(v=>({time:v.currentTime,paused:v.paused}));
+          assert(pose.paused && Math.abs(pose.time-before)>.001,'手动拖动没有改变机构位置');
+          (item.drives??=[]).push({page:n,before,after:pose.time});
+        }
+        await p.screenshot({path:join(dir,name+'-model'+(drive?'-'+n:'')+'.png')});
         await p.keyboard.press('0');
         await p.locator('#inspect').click();
         item.model='opened, dragged and reset';
@@ -139,7 +225,7 @@ async function viewport(name,width,height,touch,reduced,blocked){
 }
 
 async function playThrough(){
-  const p=await open({width:1280,height:720});
+  const p=await open({width:1280,height:720,measure:true});
   const count=await p.locator('#pages button').count();
   await p.keyboard.press('a');
   for(let i=1;i<=count;i++){
@@ -159,15 +245,17 @@ async function playThrough(){
   }
   await p.waitForFunction(()=>document.querySelector('video')?.ended&&document.querySelector('#auto').getAttribute('aria-pressed')==='false');
   report.stoppedAtEnd=true;
+  report.totals=await p.evaluate(()=>window.playbackTotals);
+  assert.equal(report.totals.length,count);
   await p.context().close();
 }
 
 try {
-  for(const size of [
+  if(!options['play-only'])for(const size of [
     ['desktop',1366,768,false,false,false],['phone',390,844,true,true,false],
     ['small',320,620,true,false,true],['landscape',667,375,true,false,false],['tablet',768,1024,true,true,false]
   ]) await viewport(...size);
-  if(options['play-through'])await playThrough();
+  if(options['play-through']||options['play-only'])await playThrough();
   assert.equal(report.networkRequests,0);assert.deepEqual(report.errors,[]);
   report.complete=true;
 }finally{

@@ -1,42 +1,46 @@
 # llm-pptx · 从 Word 到动态演示
 
-[English](README.en.md)　·　[下载技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.2.0/llm-pptx-0.2.0-skill.zip)　·　[观看 40 秒样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.2.0/llm-pptx-0.2.0-preview.mp4)　·　[使用手册](docs/word-story.md)　·　[设备与操作](docs/compatibility.md)
+[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-skill.zip)　·　[看 36 秒样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-preview.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
 
-先把一份 Word 做成可以修改的 PowerPoint。等讲者改好标题、照片和叙述顺序，再为保存后的版面编排动画。一份稿件可以用来现场放映、在网页上交互讲解，也能导出手机视频。
+给一份 Word，先得到可以自己改字、换图的 PowerPoint。定稿后，让动画解释画面里的变化。讲齿轮时，观察小轮转一圈，大轮转了多少。讲星链时，跟着一张海上拍的照片，看信号如何从一颗卫星交给下一颗。
 
-![物流分拣、订单走势、水循环与手冲咖啡四个片段，截自程序导出的视频](docs/demo/overview.gif)
+![机械传动示例，依次演示外啮合齿轮、开口带传动、齿轮齿条和曲柄滑块，取自导出影片](docs/demo/mechanics.gif)
 
-## 先看成品
+## 先试一份成品
 
-下载任意一个示例包，解压后打开 `player.html`。想在手机上直接看，可以播放 `preview-mobile.mp4`。观看样片无需安装创作工具。
+**只想观看**，下载观众包，解压后在浏览器打开 `player-mobile.html`。想连续看完，按 A。手机上可以直接播放带字幕的 `preview-vertical.mp4`。观看无需安装创作工具。
 
-| 示例 | 可以试什么 | 下载 |
-| --- | --- | --- |
-| 一只包裹的夜班 · 7 页 | 在第一页拖动 3D 分拣机，沿路线逐站讲解。在折线、占比、漏斗和等待时长页点击表格中的一行 | [物流示例](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.2.0/llm-pptx-0.2.0-dispatch.zip) |
-| 阳光的去向 · 5 页 | 看水汽凝结、风机旋转与光伏并网。在最后一页按 C，让开关断开或闭合 | [教学示例](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.2.0/llm-pptx-0.2.0-energy.zip) |
-| 开店前的第一杯 · 5 页 | 从四幅 AI 生成图走进一间虚构咖啡店。在第 4 页按 C，观察热水经过粉层和滤纸 | [品牌故事](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.2.0/llm-pptx-0.2.0-coffee.zip) |
+**想改稿**，下载完整示例。打开 `static.pptx` 做修改，先另存一份。`rehearsal.html` 可以对着影片改字幕，`story.pptx` 用于现场放映。另附 Word、原生动画版、两种清晰度的离线网页和视频、匹配的场景及图像出处。
 
-每个包都有 Word、静态稿、两种动态 PPTX、两种清晰度的网页和视频，以及配套场景文件。物流数据是为教学编写的模拟值。程序绘制的运动用于解释原理。上述预览视频由项目合成，实际放映取决于客户端。
+| 示例 | 解压后试一试 | 观众包 | 完整示例 |
+| --- | --- | --- | --- |
+| 海上的照片如何传回岸上 · 12 页 · 101 秒 | 星链第 6 页按 C 观察波束交接，第 9 页点“试算”改变路径长度 | [观看](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-starlink-audience.zip) | [下载](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-starlink.zip) |
+| 转一圈，能做什么？ · 6 页 · 52 秒 | 第 2 页按 3，拖动小齿轮。第 5 页让连杆推拉滑块，观察两端换向 | [观看](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-mechanics-audience.zip) | [下载](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-mechanics.zip) |
+| 一只包裹的夜班 · 7 页 · 57 秒 | 旋转分拣机。第 3 至 6 页点“对比”，从原表选两行算差值 | [观看](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-dispatch-audience.zip) | [下载](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-dispatch.zip) |
+
+![竖屏影片截图，分别展示轨道高度、齿轮转角和表格高亮](docs/demo/mobile.jpg)
+
+[星链竖屏视频](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-starlink-vertical.mp4) · [图片与事实来源](docs/demo/starlink-credits.md) · 其他可离线制作的题材有 [水循环和电路](examples/energy/energy.md)、[咖啡店的清晨](examples/coffee/coffee.md)。物流数据为模拟值。星链的距离、速度和机械构造按原理示意。视频由程序合成，无音轨。
 
 ## 制作第一份演示
 
 使用 [Node.js](https://nodejs.org/) 22.16 或更新版本。制作可编辑稿需要 [GenOffice 及其 CLI](https://github.com/genspark-ai/genoffice/releases)。要导出动态媒体，另装含 libx264 的 [FFmpeg 与 ffprobe](https://ffmpeg.org/download.html)。只提取文稿、校对分镜时，安装 Node.js 和项目依赖即可。
 
-**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.2.0/llm-pptx-0.2.0-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
+**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
 
 **作为命令行工具使用**　解压到任意工作目录，或克隆仓库。进入含 `package.json` 的目录，运行下面的命令。Windows PowerShell 如限制脚本运行，使用 `npm.cmd` 代替 `npm`。
 
 ```bash
 npm ci --ignore-scripts
 npm run doctor
-npm run story -- make examples/dispatch/dispatch.docx --offline --mobile
+npm run story -- make examples/mechanics/mechanics.docx --review examples/mechanics/review.json --art-dir examples/mechanics/illustrations --offline --mobile --vertical
 ```
 
-新建的 `artifacts/word-story-*/result.json` 会列出成品路径。运行 `doctor` 会分别显示可用阶段。首次安装依赖需要联网，以上物流示例制作阶段可离线完成。无需启动服务或配置模型密钥。
+新建的 `artifacts/word-story-*/result.json` 会列出成品路径。运行 `doctor` 会分别显示可用阶段。首次安装依赖需要联网，以上机械示例制作阶段可离线完成。无需启动服务或配置模型密钥。
 
 在 Codex 中输入下面这段话即可开始处理自己的 Word。
 
-> 用 $llm-pptx 把附件做成一份面向同事的 8 分钟分享，约 10 页。保留原始数据和照片，没图的地方可以生成示意图。先给我可编辑的静态 PPT 和逐页总览。等我另存好，再让动态图解释关键过程，保留手动翻页，附上离线网页和手机视频。
+> 用 $llm-pptx 把附件做成一份面向同事的 8 分钟分享，约 10 页。保留原始数据和照片，没图的地方可以生成示意图。先给我可编辑的静态 PPT 和逐页总览。等我另存好，再让动态图解释关键过程，保留手动翻页，附上离线网页和带字幕的竖屏视频。
 
 ## 先改稿，再加动效
 
@@ -47,12 +51,20 @@ npm run story -- make "报告.docx" --offline --static-only --output "交付"
 打开输出中的 `static`，另存为 `微调后.pptx`，保存并关闭。把下面的场景目录替换为上一步返回的 `scenes` 路径。
 
 ```bash
-npm run story -- animate "微调后.pptx" --scenes "交付/本次目录/scenes" --mobile --output "交付"
+npm run story -- rehearse "微调后.pptx" --scenes "交付/本次目录/scenes" --output "交付"
 ```
 
+在 `rehearsal.html` 里试讲。点动作时间，再在对应句子下点“取此刻”，把这句话对准动作。保存为 `talk.json`。把实际讲稿和已复核的公开署名文件路径填入下方命令。
+
+```bash
+npm run story -- animate "微调后.pptx" --scenes "交付/本次目录/scenes" --captions "talk.json" --audience --credits "公开署名.md" --vertical --output "交付"
+```
+
+不改字幕可省略 `--captions "talk.json"`。只在自己电脑试放时，把 `--audience --credits "公开署名.md"` 换成 `--mobile` 即可。打开新生成的排练页可对照影片微调，再次导出时沿用已保存的 PPTX。
+
 - **现场讲解**用 `story.pptx`。标题和文字走原生时间轴，持续运动用透明循环动图。需要客户端支持 GIF 放映。另有只用原生动画的 `animated.pptx`。
-- **互动讲解**用 `player.html`。← → 翻页，空格暂停，G 选页，A 连播。看到按钮时，按 3 进入三维视角，按 C 切换讲解步骤。三维与逐项操作仅在网页提供。
-- **对外分享**可选 `preview.mp4` 或 `preview-mobile.mp4`，分别为 1080p 和 720p，无音轨。`player-mobile.html` 竖屏重排可见正文和表格。
+- **互动讲解**用 `player.html`。← → 翻页，空格暂停，G 选页，A 连播。V 开关字幕，C 逐步讲解，3 进入当前页的互动功能。这些交互仅在网页提供。
+- **对外分享**可用 `audience.zip`，只含轻量网页、视频、字幕、使用说明、许可、校验清单以及选定的署名。包内不放 Word、PPTX 和讲者备注。请先核对画面、字幕、照片与授权。命令只在本机生成文件。
 - **只有现成 PPTX** 时运行 `npm run story -- animate "已有.pptx" --mode native`。原有动画和隐藏页默认保留。替换了底图或数据后应核对匹配报告，数据图需从新数据重新生成。
 
 ## 照片、模型和其他场景
@@ -63,13 +75,13 @@ npm run story -- animate "微调后.pptx" --scenes "交付/本次目录/scenes" 
 | 给缺图的页面生成插画 | `extract` 或 `check` 导出配图任务，生图工具按页完成后用 `--art-dir` 读入。[咖啡示例清单](examples/coffee/illustrations/brief.json) |
 | 在线查图 | `make` 加 `--online`，向 Wikimedia 发送简短的关键词。核查作者、许可和画面。默认离线 |
 | 比较 Codex 和 DeepSeek 等模型的分镜 | 按同一份 `review.schema.json` 提交多份 JSON，用 `check`、`compare` 核对段落、数字、遗漏与重复。模型服务由使用者自行选择 |
-| 看星链如何把海上的照片送回岸上 | `npm run story -- demo --mobile`。12 页，首次下载[登记的图片及地球纹理](examples/starlink-film/assets.json)。缓存完整后可加 `--offline` |
+| 看星链如何把海上的照片送回岸上 | `npm run story -- demo --mobile --vertical`。12 页，首次下载[登记的图片及地球纹理](examples/starlink-film/assets.json)。缓存完整后可加 `--offline` |
 | 在浏览器中手动编辑和导入 PDF | 完整仓库提供[本地网页工作台](docs/web-workbench.md)。仅该工作台的可选模型功能需要独立配置 |
 
 命令行会按文档标题、正文和表格取材。跨段落的叙述改写、事实扩展和创意选图由当前对话里的助手或人工审校完成。题材没有匹配的原理动画时使用普通图文页。位图中的图形不能逐个编辑。参见[场景选择](docs/word-story.md#场景选择)及[测试范围](docs/compatibility.md)。
 
 ## 参与与许可
 
-[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.2.0)
+[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.3.0)
 
 原创部分采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。第 2 条排除 Anthropic 及条款定义的相关主体，第 2(c) 条说明独立用户为自身目的选择工具的范围。该限制与 [OSI 开源定义第 5 条](https://opensource.org/osd)不相符，本项目按**源码公开（source-available）**分发。第三方库、模板与图片遵循[各自的许可和署名](THIRD_PARTY_NOTICES.md)。

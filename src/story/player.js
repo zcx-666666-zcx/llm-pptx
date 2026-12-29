@@ -10,6 +10,9 @@ import { createViewport } from './viewport.js';
 import { createGlobe, orbitProjector } from './globe.js';
 import { sha256 } from './document.js';
 import { arrivalTime } from './direction.js';
+import { createDrive, drivePose } from './drive.js';
+import { createHandwheel } from './handwheel.js';
+import { exploration, difference, signalEstimate, mountExperiment } from './explore.js';
 
 const img = (canvas, type = 'png') =>
   'data:image/' + type + ';base64,' + canvas.toBuffer('image/' + type, 90).toString('base64');
@@ -46,6 +49,32 @@ export function topicCues(record,table,box,size) {
   const {scene,phase,duration}=record;
   if(!Number.isFinite(phase) || !(duration>=5 && duration<=12))return;
   const ms=f=>Math.round(((f-phase)%1+1)%1*duration*1000);
+  const steps=(poses,labels)=>({kind:'steps',times:poses.map(ms),labels,phase});
+  if (record.drive && scene==='word-'+record.drive.kind) {
+    if(scene==='word-gears'){
+      const {turns}=drivePose(record.drive,0);
+      const label=record.drive.illustrative?'以图中的示意齿轮为例，比较两轮的转向':
+        record.drive.a*2===record.drive.b?'小轮转一圈，大轮反向转半圈':'比较两只轮子的转角';
+      return steps([0,.5/turns,turns===1?.94:1/turns],['两只轮子的标记都在正上方','左轮转过半圈，右轮往反方向转',label]);
+    }
+    if(scene==='word-belt'){
+      const start=record.drive.wide?1/3:.25;
+      return steps([0,start,.5,.5+start],['接头离开左轮','接头到达右轮','绕过右轮，沿下方返回','接头回到左轮']);
+    }
+    if(scene==='word-rack')return steps([0,.25,.5,.75],['齿条在右端','齿轮顺时针转，齿条向左','齿条到达左端，准备换向','齿轮反转，齿条向右']);
+    if(scene==='word-crank')return steps([0,.25,.5,.75],['右端换向，滑块瞬时速度为零','偏心销在下方，滑块向左','左端换向，滑块瞬时速度为零','偏心销在上方，滑块向右']);
+  }
+  if(scene==='word-water' && record.page>1)return steps([.15,.36,.62,.89],
+    ['水从海面蒸发','水汽上升并凝结','雨水落向山坡','沿径流回到海里']);
+  if(scene==='word-propagation')return steps([.13,.23,.40],
+    ['信号从地面上行','抵达卫星','下行到达另一端']);
+  if(scene==='word-laser')return steps([.04,.246,.496,.82],['地面上行','星间接力','转向下一颗卫星','传回地面']);
+  if(scene==='word-phased')return steps([.177,.427,.677],['波束指向右侧','波束经过中线','波束转向左侧，面板保持不动']);
+  if(scene==='word-handoff')return steps([.18,.50,.82],['先看右侧卫星的金色波束','连接正从一颗卫星切换到另一颗','左侧卫星接手，地面终端没有移动']);
+  if(scene==='word-obstruction')return steps([.34,.548,.77],['终端和卫星之间没有遮挡','信号经过桅杆上方','桅杆挡住信号，链路变红']);
+  if(scene==='word-network')return steps([.076,.175,.37],['数据进入地面网络','从主节点向外传递','沿分支抵达不同节点']);
+  if(scene==='word-delivery')return steps([.11,.19,.35,.425],['信号离开发送端','卫星接收信号','信号回到地面','抵达接收端']);
+  if(scene==='word-altitude')return steps([.055,.25,.455],['标尺从地表开始','沿当地竖直方向量高度','量到卫星所在的轨道']);
   if(scene==='word-circuit')return {kind:'switch',times:[ms(.015),ms(.565)],phase};
   if(scene==='word-brew')return {kind:'steps',times:[ms(.085),ms(.247),ms(.504)],phase,
     labels:['热水开始浸润咖啡粉','水穿过粉层，经过滤纸','咖啡液滴入分享壶']};
@@ -72,9 +101,13 @@ function visible(o,size) {
     (!size || (b.x>=0 && b.y>=0 && b.w>0 && b.h>0 && b.x+b.w<=size.width && b.y+b.h<=size.height));
 }
 
-export function pageLabel(page,size) {
+export function pageLabel(page,size,scene) {
   const text = page.objects.filter(o=>visible(o,size)).sort((a, b) => a.bounds.y - b.bounds.y);
   if (!text.length) return '第 ' + page.number + ' 页';
+  if(scene?.drive){
+    const title=text.find(t=>t.bounds.h>size.height*.12 && t.bounds.y<size.height*.48 && t.text.length<=10);
+    if(title)return title.text.trim();
+  }
   const firstSpoken = (page.steps || []).flatMap(step => step.targets)
     .map(id => text.find(o => o.id === id)).find(Boolean);
   const heading = page.number === 1 && text[1] && text[1].bounds.h > 3 * text[0].bounds.h
@@ -97,11 +130,13 @@ export function readableSlide(page,label,size,table) {
   return Array.from(lines).join('\n\n').slice(0,2400);
 }
 
-export async function playerTemplate(with3d,withGlobe=false) {
+export async function playerTemplate(with3d,withGlobe=false,withDrive=false,withExperiment=false) {
   const base=await readFile(new URL('./player.html',import.meta.url),'utf8');
   const license=await readFile(new URL('../../LICENSE',import.meta.url),'utf8');
   if(license.includes('-->')) throw Error('许可文本不能直接放入 HTML 注释');
-  const viewCode=[...(with3d?[sorterFaces,createViewport]:[]),...(withGlobe?[orbitProjector,createGlobe]:[])]
+  const viewCode=[...(with3d?[sorterFaces,createViewport]:[]),...(withGlobe?[orbitProjector,createGlobe]:[]),
+    ...(withDrive?[drivePose,createDrive,createHandwheel]:[]),
+    ...(withExperiment?[difference,signalEstimate,mountExperiment]:[])]
     .map(fn=>fn.toString()).join('\n');
   const template=base.replace('<html lang="zh-CN">',()=>'<html lang="zh-CN">\n<!--\n'+license+'\n-->')
     .replace('/*@viewport*/',()=>viewCode);
@@ -137,12 +172,13 @@ export async function playerEarth(sceneDir,compact) {
   return {maps,sources};
 }
 
-export async function writePlayer(dir, sceneDir, { matches, plan }, preview, staticQA, {compact}={}) {
+export async function writePlayer(dir, sceneDir, { matches, plan }, preview, staticQA, {compact,timeline}={}) {
   const { segments } = preview;
   const globeScenes=['word-orbit','word-altitude'];
   const relevant=segments.map(s=>matches[s.page-1]);
   const withGlobe=relevant.some(m=>globeScenes.includes(m.record?.scene));
-  const [start,end]=await playerTemplate(relevant.some(m=>m.record?.scene==='word-conveyor'),withGlobe);
+  const [start,end]=await playerTemplate(relevant.some(m=>m.record?.scene==='word-conveyor'),withGlobe,
+    relevant.some(m=>m.record?.drive),relevant.some(m=>m.table||m.record?.scene==='word-propagation'));
   let earth=withGlobe?await playerEarth(sceneDir,Boolean(compact)):undefined;
   const file = path.join(dir, compact?'player-mobile.html':'player.html');
   const handle = await open(file, 'wx', 0o600);
@@ -152,7 +188,7 @@ export async function writePlayer(dir, sceneDir, { matches, plan }, preview, sta
       const m = matches[s.page - 1], page = plan.slides[s.page - 1];
       if (m.page !== s.page || !m.target || m.preserved || page.hidden) throw Error('放映段落与幻灯片不一致');
       const matte = await readFile(path.join(path.dirname(preview.file), 'segments', two(s.page) + '.png'));
-      const label = pageLabel(page,plan.size);
+      const label = pageLabel(page,plan.size,m.record);
       const still = await loadImage(await readFile(staticQA.files[s.page - 1]));
       const thumb = createCanvas(640, 360);
       const ctx = thumb.getContext('2d');
@@ -162,6 +198,10 @@ export async function writePlayer(dir, sceneDir, { matches, plan }, preview, sta
       const {scene,phase,duration,page:originalPage}=m.record;
       let model;
       if(Number.isFinite(phase) && duration>=5 && duration<=12){
+        if(m.record.drive && scene==='word-'+m.record.drive.kind){
+          const {kind,a,b,wide}=m.record.drive;
+          model={kind:'drive',drive:{kind,a,b,wide},phase,duration};
+        }
         if(scene==='word-conveyor') model={kind:'conveyor',phase,duration,close:originalPage>1};
         if(globeScenes.includes(scene)){
           model={kind:'earth',phase,duration,altitude:scene==='word-altitude',earth};
@@ -171,7 +211,10 @@ export async function writePlayer(dir, sceneDir, { matches, plan }, preview, sta
       const tableObj=m.table && page.objects.find(o=>o.id===m.table.id && o.type==='graphicFrame' && visible(o,plan.size));
       const table=tableObj?m.table:undefined;
       const cues=topicCues(m.record,table,tableObj?.bounds,plan.size);
-      const entry = { label, model, scene, cues, text:readableSlide(page,label,plan.size,table), rows:table?.rows, page: s.page, fps:s.fps, thumb: img(thumb, 'jpeg'), ...await foregroundLayers(matte, s.cues),
+      const text=readableSlide(page,label,plan.size,table);
+      model??=exploration(scene,text,table);
+      const captions=timeline?.pages[i]?.cues;
+      const entry = { label, model, scene, cues, captions, text, rows:table?.rows, page: s.page, fps:s.fps, thumb: img(thumb, 'jpeg'), ...await foregroundLayers(matte, s.cues),
         video: 'data:video/mp4;base64,' + video.toString('base64') };
       await handle.writeFile((i ? ',' : '') + inlineData(entry));
     }

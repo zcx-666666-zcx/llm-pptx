@@ -9,6 +9,8 @@ import { arrivalTime, journeySpan, journeyStart, literalCount } from './directio
 import { comparisonLayout } from './comparison.js';
 import { businessChart } from './charts.js';
 import { conveyor,solar,circuit,water,daybreak } from './principles.js';
+import {driveNames, driveFor} from './mechanics.js';
+import {createDrive} from './drive.js';
 import {brew} from './brew.js';
 
 const {sin, cos, abs, PI, sqrt} = Math;
@@ -323,6 +325,11 @@ function routeShot(c,page,image) {
 }
 
 export async function directedScene(page,assets,maps,scale=1.5) {
+  if (driveNames.includes(page.variant)) {
+    const drive=driveFor(page);
+    if(drive?.kind!==page.variant)throw Error('机构场景与可见文字不匹配');
+    return createDrive(drive,()=>stage(scale).canvas);
+  }
   const {ctx}=stage(scale);
   const picture = async () => assets[page.id]?.file && loadImage(await readFile(assets[page.id].file));
   switch (page.variant) {

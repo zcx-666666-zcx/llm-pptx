@@ -9,8 +9,8 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const runtime=['@napi-rs/canvas','@xmldom/xmldom','image-size','jszip','omggif','zod'];
 const storyModules=[
   'artwork','brew','canvas','charts','comparison','direction','document','editorial','gallery','globe','images','layout','loops',
-  'motion','player','preview','principles','qa','quality','reviews','run','snapshot','sorter','sources',
-  'spacecraft','tables','video','viewport','visuals','workflow'
+  'captions','composition','drive','handwheel','mechanics','motion','player','portrait','preview','principles','qa','quality','reviews','run','snapshot','sorter','sources',
+  'audience','explore','reflow','spacecraft','tables','video','viewport','visuals','workflow'
 ];
 
 // A selection, never a recursive copy of the working tree. No credentials,
@@ -21,10 +21,12 @@ export const skillFiles=[
   'scripts/codex-animation.js','scripts/word-story.mjs',
   'src/ambient-media.js','src/animation-v2.js','src/animation.js','src/codex-workflow.js','src/doctor.js',
   'src/llm.js','src/office-command.js','src/package.js','src/run-resources.js','public/stream.js',
-  'src/story/player.html',...storyModules.map(name=>'src/story/'+name+'.js'),
+  'src/story/player.html','src/story/rehearsal.html',...storyModules.map(name=>'src/story/'+name+'.js'),
   'examples/dispatch/dispatch.docx','examples/dispatch/dispatch.md',
   'examples/energy/energy.docx','examples/energy/energy.md','examples/energy/review.json',
   'examples/coffee/coffee.docx','examples/coffee/coffee.md',
+  'examples/mechanics/mechanics.docx','examples/mechanics/mechanics.md','examples/mechanics/review.json',
+  ...['01.png','06.png','brief.json'].map(name=>'examples/mechanics/illustrations/'+name),
   ...['01.png','02.png','03.png','05.png','brief.json'].map(name=>'examples/coffee/illustrations/'+name),
   ...['assets.json','deployment.jpg','library.js','planet.js','scenes.js','showcase.json','source.md',
     'story.js','星链.docx','gallery.json'].map(name=>'examples/starlink-film/'+name)
@@ -74,7 +76,7 @@ export async function skillZip(base=root) {
   function add(name,data) {
     const key='llm-pptx/'+name;
     if(zip.file(key))throw Error('重复的发布文件 '+name);
-    zip.file(key,data,{date:new Date(Date.UTC(2020,0,1)),createFolders:false,
+    zip.file(key,data,{date:new Date(Date.UTC(2020,0,1)),createFolders:false,unixPermissions:0o100644,
       compression:Buffer.isBuffer(data)?'STORE':'DEFLATE'});
     checks.push(digest(data)+'  '+name);
   }
@@ -91,7 +93,9 @@ export async function skillZip(base=root) {
   add('package.json',json(manifest));
   add('package-lock.json',json(lock));
   add('CHECKSUMS.txt',checks.join('\n')+'\n');
-  const buffer=await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:9},platform:'DOS'});
+  // Apple's Info-ZIP converts names tagged as MS-DOS through a legacy
+  // code page even when the entry has the UTF-8 flag. Keep Chinese names.
+  const buffer=await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:9},platform:'UNIX'});
   return {buffer,name:'llm-pptx-'+manifest.version+'-skill.zip',sha256:digest(buffer),files:checks.length};
 }
 

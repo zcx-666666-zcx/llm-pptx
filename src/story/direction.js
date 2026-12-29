@@ -1,3 +1,4 @@
+import { mechanism, sameMechanism, driveNames } from './mechanics.js';
 import { chartChoices } from './comparison.js';
 
 // A model proposes names and seconds, never rendering code. Evidence always
@@ -16,6 +17,10 @@ export const directions = {
   funnel: { seconds: 8, reason: '从同一基准对比每道工序的通过量，条宽与数量成正比' },
   conveyor: { seconds: 8, reason: '沿输送带跟随包裹，经过扫码门时读取条码' },
   brew:    { seconds: 9, reason: '用手冲滤杯剖面追踪水穿过咖啡粉、经过滤纸再落入分享壶的过程' },
+  gears:   { seconds: 10, reason: '两只外啮合齿轮反向旋转，跟着轮面标记比较各自的转角' },
+  belt:    { seconds: 9, reason: '跟随皮带上的亮色标记，观察开口带传动两端的运动方向' },
+  rack:    { seconds: 9, reason: '让小齿轮正反转，观察下方齿条的直线往返运动' },
+  crank:   { seconds: 10, reason: '沿偏心销的圆周追踪定长连杆和滑块，观察滑块两端换向' },
   solar: { seconds: 8, reason: '用日照与电网之间的能量流动解释光伏发电' },
   circuit: { seconds: 8, reason: '比较开关断开和闭合时回路及灯泡状态' },
   water: { seconds: 10, reason: '沿海洋、云层和山坡展示蒸发、凝结、降水与径流' },
@@ -32,6 +37,7 @@ export const pictureScene = key => key === 'photo' || !key;
 // Hold the first link until the speaker and viewer can see which satellite
 // was connected. Slight per-page offsets also separate repeated backgrounds.
 export function openingPhase(kind, id) {
+  if (driveNames.includes(kind)) return kind==='crank' ? .106 : 0;
   return ({ orbit:0.155, phased:0.044, laser:0.01, handoff:0.052, wind:0.10,
     network:0.044, route:0.027, altitude:0.12, propagation:0.035,
     obstruction:0.23, delivery:0.04, launch:0.096,conveyor:id===1?0.78:0.19,
@@ -56,8 +62,13 @@ export function literalCount(text) {
   return {amount,unit,more:Boolean(more),literal};
 }
 
-export function countMatches(record, objects) {
-  return !record.countLabel || objects.some(o=>o.text?.normalize('NFKC').replace(/\s+/gu,'')===record.countLabel);
+export function countMatches(record, objects,size) {
+  return !record.countLabel || objects.some(o=>{
+    const b=o.bounds;
+    return !o.hidden && o.reason!=='隐藏对象' && (!size || (b && ['sp','text'].includes(o.type) &&
+      b.x>=0&&b.y>=0&&b.w>0&&b.h>0&&b.x+b.w<=size.width&&b.y+b.h<=size.height)) &&
+      o.text?.normalize('NFKC').replace(/\s+/gu,'')===record.countLabel;
+  });
 }
 
 function candidates(page, text, flow) {
@@ -69,6 +80,9 @@ function candidates(page, text, flow) {
   const s = text.split(/[。！？\n]/u)
     .filter(line => !/(?:并不|并非|不涉及|无须|没有使用|不使用|不会使用|没有采用|不采用|未使用|未涉及|无需|好比|比喻|犹如|仿佛)/u.test(line)).join('。');
   const found = [];
+  const drive=mechanism(text);
+  if (drive && !page.art && !page.pictures.length && !page.imageId &&
+      sameMechanism(drive,mechanism([page.title,page.body].filter(Boolean).join('\n')))) found.push(drive.kind);
   const support = s.split(/[。！？\n]/u).filter(line=>!/(?:从未|不含|不会|不能|没有|禁止|假如|并未|\b(?:no|not|without|never)\b)/iu.test(line)).join('。');
   if (/咖啡粉|(?:ground coffee|coffee grounds)/iu.test(support) && /滤纸|paper filter/iu.test(support) &&
       /滤杯|手冲|dripper|pour.over/iu.test(support) && /热水|注水|hot water/iu.test(support) &&
@@ -119,7 +133,7 @@ export function pickMotion(page, sourceText, flow) {
 
 // Validate quantities, not every digit in identifiers, years in the title
 // of an external source, or computed animation timings. Never fetch citations.
-const quantities = /(?<![\d.])(?:不超过|不低于|不少于|不多于|最多|至少|至多|约|大约|将近|近|不足|超过|高于|低于|小于|大于|多于|少于|[<>≥≤])?[+\-−]?\d+(?:,\d{3})*(?:\.\d+)?(?:亿|万|千)?(?:平方公里|千米|公里|米|毫秒|秒|分钟|小时|千瓦时|千瓦|兆瓦|亿元|元|人次|人|吨|千克|颗|艘|台|%|年|个月|天|GB|MB|Mbps|Gbps|km|ms)(?:以上|以下|左右|以内|以外)?/giu;
+const quantities = /(?<![\d.])(?:不超过|不低于|不少于|不多于|最多|至少|至多|约|大约|将近|近|不足|超过|高于|低于|小于|大于|多于|少于|[<>≥≤])?[+\-−]?\d+(?:,\d{3})*(?:\.\d+)?(?:亿|万|千)?(?:平方公里|千米|公里|米|毫秒|秒|分钟|小时|千瓦时|千瓦|兆瓦|亿元|元|人次|人|吨|千克|颗|艘|齿(?!轮)|台|%|年|个月|天|GB|MB|Mbps|Gbps|km|ms)(?:以上|以下|左右|以内|以外)?/giu;
 const measures = s => s.normalize('NFKC').split(/[\r\n|\t]+/u).flatMap(line=>line.replace(/\s+/gu,'').match(quantities) || [])
   .map(q => q.replaceAll(',', '').replace(/^大约/, '约').replace(/^不少于/, '至少')
     .replace(/^(最多|不超过)/, '至多').replace(/千米$/, '公里').replaceAll('−', '-'));
@@ -141,6 +155,9 @@ export const journeySpan = 0.61;
 export const arrivalTime = (i, count) => journeyStart + journeySpan * i / (count - 1);
 
 export function sceneCue({scene,record}, obj, i, size) {
+  if (scene==='word-closing' && record?.duration>=5 && record.duration<=12 && obj.type==='sp' &&
+      i>=2 && obj.bounds?.y>size.height*.65)
+    return [Math.round(record.duration*580),'fade',710];
   if (!scene?.startsWith('word-') || !Object.hasOwn(directions, scene.slice(5)) || !record) return;
   if (scene === 'word-delivery' && obj.type === 'pic' && obj.bounds?.x > size.width * 0.64 &&
       record.duration >= 5 && record.duration <= 12 && record.phase >= 0 && record.phase < 0.1) {
@@ -148,6 +165,12 @@ export function sceneCue({scene,record}, obj, i, size) {
   }
   if (obj.type === 'pic') return [160,'fade',970];
   if (!obj.bounds || !['sp','text'].includes(obj.type)) return;
+  if (record.drive && driveNames.includes(record.drive.kind)) {
+    const at=Math.max(0,Math.round(record.duration*1000*({gears:.41,belt:.39,rack:.44,crank:.36}[record.drive.kind]) - 360));
+    if(!i)return [100,'fade',570];
+    if(i===1)return [285,'rise',720];
+    return [i===2?920:Math.min(at+(i-3)*360,record.duration*1000-970),'fade',730];
+  }
   const {x,y,w} = obj.bounds;
   if (scene === 'word-propagation' && x / size.width > 0.4 && record.duration >= 5 && record.duration <= 12)
     return x/size.width < 0.7 ? [330, 'rise', 640] : [Math.round(record.duration*180), 'rise', 640];

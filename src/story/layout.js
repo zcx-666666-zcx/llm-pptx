@@ -5,6 +5,8 @@ import { flowNodes } from './canvas.js';
 import { pictureScene, literalCount } from './direction.js';
 import { chartKinds,comparisonLayout } from './comparison.js';
 import { chooseFonts } from '../office-command.js';
+import { driveNames, driveFor } from './mechanics.js';
+import { composePage, sampleBackdrop } from './composition.js';
 
 export const style = {
   colors: { background: '#061120', text: '#F9FCFF', muted: '#DDEBF6', accent1: '#FFBE79', accent2: '#98E3F7',
@@ -34,21 +36,37 @@ export function words(x, y, w, h, text, name, color, more = {}) {
 // Balance short Chinese captions at word boundaries. Never remove source
 // characters or leave a lone punctuation mark for Office to wrap.
 const chinese = new Intl.Segmenter('zh-CN', {granularity:'word'});
+// Intl.Segmenter varies across ICU versions. These pairs protect units,
+// ordinals, figure references and the repeated terms in technical captions.
+const terms=new Set('邮轮 链路 网关 上传 下载 光速 星链 天线 齿轮 齿条 皮带 连杆 曲柄 装车 分拣 扫码 签收 走完 到站 入库 出库 交接 试算'.split(' '));
+export function keepTogether(previous,next) {
+  const a=previous.trimEnd(),b=next.trimStart();
+  if(terms.has(a.slice(-1)+b.slice(0,1)) ||
+      /(?:把|朝|沿|从|和|与|以及|通过)$/u.test(a) && /^\p{Script=Han}/u.test(b) ||
+      /\d\s*多?$/u.test(a) && /^(?:多|余)?(?:艘|件|人|台|颗|张)/u.test(b))return true;
+  if (/(?:大|小|左|右|附|下|上)$/u.test(a) && /^图/u.test(b) ||
+      /(?:首|整|同一|第[一二三四五六七八九十\d]+)$/u.test(a) && /^[批组台颗次件幅张周天个月季页套]/u.test(b) ||
+      /第$/u.test(a) && /^[一二三四五六七八九十\d]/u.test(b))return true;
+  if (/(?:约|近|超过|至少|至多|不超过)$/u.test(a)&&/^\d/u.test(b) ||
+      /\d(?:\s*[万亿千])?$/u.test(a)&&/^(?:[.\d,%％]|万|亿|千|年|月|号|人|颗|艘|齿|米|公里|千米|毫秒|分钟|秒|小时|倍|件|台|元|个|次|km\b|ms\b|GB\b)/iu.test(b))return true;
+  return a.endsWith('另一') && /^[端次颗个台]/u.test(b) || a.endsWith('服务') && b.startsWith('器') ||
+    a.endsWith('地面') && b.startsWith('网关') ||
+    a.endsWith('猎鹰') && /^\d/u.test(b) || /[0-9a-z.-]$/iu.test(a)&&/^[0-9a-z.-]/iu.test(b)&&!/\s$/u.test(previous);
+}
 export function projectLines(text,width,points) {
   if (!text || !/[\p{Script=Han}]/u.test(text) || text.includes('\n')) return text;
   const capacity=width*0.965/(points*4/3);
   const measure=s=>Array.from(s).reduce((v,ch)=>v+(/\s/u.test(ch)?0.31 : /[\x21-\x7e]/u.test(ch)?0.66:1),0);
   if (measure(text)<=capacity) return text;
+  const sentences=text.split(/(?<=[。！？]\s?)(?=[^\s])/u);
+  if(sentences.length===2 && sentences.every(s=>measure(s)>=capacity*.26 && measure(s)<=capacity))
+    return sentences.join('\n');
   const gaps=[0];
   for(const {index} of chinese.segment(text)) {
     if (!index) continue;
     const left=text.slice(0,index).trimEnd(), right=text.slice(index);
     if (/^[，。？、；：！…》）”」】,.)!?\s]/u.test(right)||/[（《“「【]$/u.test(left)) continue;
-    if ((/(?:约|近|超过|至少|至多|不超过)$/u.test(left)&&/^\d/.test(right)) ||
-      (/\d(?:\s*[万亿千])?$/u.test(left) && /^(?:[.\d,%％]|万|亿|千|年|月|号|人|颗|艘|米|公里|毫秒|秒|小时|分钟)/u.test(right)) ||
-      (/[0-9a-z.-]$/i.test(left) && /^[0-9a-z.-]/i.test(right))) continue;
-    if ((left.endsWith('服务') && right.startsWith('器')) || (left.endsWith('上') && right.startsWith('传')) ||
-      (left.endsWith('地面') && right.startsWith('网关')) || (left.endsWith('猎鹰') && /^\d/.test(right))) continue;
+    if(keepTogether(text.slice(0,index),right))continue;
     gaps.push(index);
   }
   gaps.push(text.length);
@@ -89,6 +107,7 @@ export function genericOutline(page, record) {
     table: 'chart_with_insight', bars: 'chart_with_insight', flow: 'timeline_horizontal',
     conveyor:'left_text_right_image',solar:'left_text_right_image',circuit:'two_column_comparison',water:'left_text_right_image',
     brew:'left_text_right_image',
+    gears:'left_text_right_image',belt:'full_image_text_overlay',rack:'two_column_comparison',crank:'left_text_right_image',
     trend:'chart_with_insight',share:'two_column_comparison',funnel:'chart_with_insight',
     gallery: record.more?.length === 2 ? 'three_column_cards' : 'two_column_comparison'
   };
@@ -121,7 +140,7 @@ export function foregroundPhoto(kind) {
 function mechanismPage(page, {asset}) {
   const {variant, title, body} = page;
   const opening = page.kind === 'cover', route = variant === 'route';
-  const right = variant === 'laser';
+  const right = variant === 'laser' || variant==='rack';
   const photo = asset && foregroundPhoto(variant) && variant !== 'delivery';
   const light = variant === 'propagation';
   const hero = ['altitude','propagation'].includes(variant) && page.hero && !photo ? page.hero : '';
@@ -196,6 +215,46 @@ function mechanismPage(page, {asset}) {
   const notes = [page.notes.slice(0,6200),'Word 原文段落 '+page.blocks.join('、'),...(page.sources||[]),
     page.motion.reason+'。画面中的位置、比例、设备外形和时间均为讲解示意。', asset && credit(asset),
     ...(page.backgroundCredits || []), ...(page.textureCredits || [])].filter(Boolean).join('\n\n');
+  if (variant==='belt' && driveFor(page)?.wide) {
+    const elements=[];
+    if(page.caption)elements.push(words(76,50,513,70,projectLines(page.caption,513,15),'under','accent1'));
+    elements.push(words(72,page.caption?126:74,516,97,title,count<8?'feature':'title','white'));
+    const phrases=detail.split(/(?<=[。？！])\s*/u).filter(Boolean);
+    const groups=[phrases[0],phrases.slice(1).join('')].filter(Boolean);
+    const lines=groups.map(s=>projectLines(s,580,19));
+    let y=63;
+    for(const [i,line] of lines.entries()) {
+      const h=line.split('\n').length*37+8;
+      elements.push(words(624,y,583,h,line,'body',i?'accent2':'muted',{lineSpacingPct:117}));
+      y+=h+10;
+    }
+    return {elements,notes};
+  }
+  if(driveNames.includes(variant) && !photo && count<=9 && (page.caption||'').length<=17 && detail.length<=68){
+    // Keep the question and each observation separately editable. The
+    // second sentence can enter as the wheel reaches the next witness mark.
+    const phrases=detail.split(/(?<=[。？！])\s*/u).filter(Boolean);
+    const groups=[phrases[0],phrases.slice(1).join('')].filter(Boolean);
+    const lines=groups.map(p=>projectLines(p,468,20));
+    const heights=lines.map(p=>Math.ceil(p.split('\n').length*41+9));
+    const total=(page.caption?53:0)+108+heights.reduce((l,r)=>l+r,0)+18*(groups.length-1);
+    if(total<529 && lines.length) {
+      let y=Math.round((690-total)/2);
+      const elements=[];
+      if(page.caption) {
+        elements.push(words(77,y,465,43,page.caption,'label','accent1'));
+        y+=53;
+      }
+      elements.push(words(73,y,484,91,title,count<8?'feature':'title','white'));
+      y+=108;
+      for(const [i,line] of lines.entries()) {
+        elements.push(words(76,y,468,heights[i],line,'body',i?'accent2':'muted',{lineSpacingPct:119}));
+        y+=heights[i]+18;
+      }
+      if(variant==='rack')for(const el of elements)el.x+=660;
+      return {elements,notes};
+    }
+  }
   return { elements: items, notes };
 }
 
@@ -223,7 +282,7 @@ export function genericPage(page, record) {
   if (full) {
     const y = !body ? 271 : 181;
     const big = length <= 8 ? 'display' : length <= 22 ? 'feature' : 'title';
-    const compact=body && record.asset && length<=8 && body.length<=60;
+    const compact=body && record.asset && length<=11 && body.length<=60;
     elements.push(head(compact?199:y, compact?119:211, big));
     if (body) elements.push(summary(compact?343:416,compact?246:page.caption?173:220,body.length <= 50 && variant === 'cover' ? 'subtitle' : 'body'));
   } else if (variant === 'gallery') {
@@ -270,9 +329,11 @@ export function genericPage(page, record) {
     if (body) elements.push(summary(y + h + 15, 565 - y - h, body.length>82?'under':'body'));
   }
   if (page.caption) {
-    const cy=variant==='gallery'?644:variant==='table'?614:596;
+    const closing=variant==='closing' && record.asset && length<=11 && body.length<=60 && page.caption.length<=25;
+    const cy=variant==='gallery'?644:variant==='table'?614:closing?510:596;
     const cw=variant==='gallery'?1135:width;
-    elements.push(words(x+2,cy,cw,68,projectLines(page.caption,cw,13),'caption',secondary,{lineSpacingPct:113}));
+    elements.push(words(x+2,cy,closing?617:cw,68,projectLines(page.caption,closing?617:cw,closing?16:13),
+      closing?'label':'caption',closing?'accent1':secondary,{lineSpacingPct:113}));
   }
   const notes = [page.notes.slice(0, 6200), 'Word 原文段落 ' + page.blocks.join('、'), ...(page.sources || []),
     page.table ? '' : page.flow && !record.asset ? '动线路径根据本页列出的顺序绘制。' : credit(record.asset),
@@ -378,6 +439,8 @@ export async function checkedSpecs(run, { draft, outlineFor, authorPage, scenes 
     }
   };
   await check(spec, 'outline.json');
+  const report={version:1,scope:'generated-specs',changes:[],warnings:[]};
+  const fileReport=path.join(folder,'composition.json');
   for (const [i, page] of draft.pages.entries()) {
     const id = two(i + 1), name = id + '.json';
     const entry = (await readJSON(spec)).pages[i], theme = await readJSON(path.join(folder, 'style.json'));
@@ -385,10 +448,18 @@ export async function checkedSpecs(run, { draft, outlineFor, authorPage, scenes 
     const content = { title: entry.title, layout: entry.layout, type: entry.type,
       background: 'background', notes, elements: [pic(path.join(scenes, id + '.jpg')), ...elements] };
     const file = path.join(pages, name);
-    await writeJSON(file, materializePage(content,theme,!detail?.fonts));
+    const prepared=composePage(content,theme,await sampleBackdrop(content.elements[0].url));
+    for (const item of prepared.changes) report.changes.push({slide:i+1,...item});
+    for (const item of prepared.warnings) {
+      report.warnings.push({slide:i+1,...item});
+      run.state.warnings.push({slide:i+1,...item});
+    }
+    if(prepared.changes.length)await writeJSON(path.join(checks,id+'-before.json'),content);
+    await writeJSON(fileReport,report);
+    await writeJSON(file, materializePage(prepared.page,theme,!detail?.fonts));
     await check(file, name);
   }
-  return { spec: pages, outline: spec };
+  return { spec: pages, outline: spec, composition:{file:fileReport,...report} };
 }
 
 function countPage(page,record) {

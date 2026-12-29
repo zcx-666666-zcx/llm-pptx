@@ -47,6 +47,14 @@ npm run story -- make examples/energy/energy.docx --review examples/energy/revie
 npm run story -- make examples/coffee/coffee.docx --art-dir examples/coffee/illustrations --theme warm --offline --mobile
 ```
 
+第四个例子《转一圈，能做什么？》包含可操作的机械原理图和两张生成的工坊插画。直接用[这份 Word](../examples/mechanics/mechanics.docx)和[对应分镜](../examples/mechanics/review.json)即可复现。
+
+```bash
+npm run story -- make examples/mechanics/mechanics.docx --review examples/mechanics/review.json --art-dir examples/mechanics/illustrations --offline --mobile --vertical
+```
+
+在 `player.html` 的第 2 页按 3，慢慢拖动小轮一整圈。观察大轮上的指针转了多少、朝哪个方向转。点 C 查看关键位置。第 3 页跟着金色接头看皮带，第 4 页看齿条滑动，第 5 页拖动曲柄观察滑块怎样换向。查看 `rehearsal.html` 的动作时间点，试着把自己的讲解放在滑块最慢的时刻。
+
 ## 先看星链示例
 
 ```bash
@@ -64,6 +72,8 @@ npm run story -- demo --offline
 npm run story -- demo --classic --offline
 npm run story -- make examples/starlink-film/星链.docx --generic --offline --static-only
 ```
+
+第 9 页在网页中提供传播时间试算。改变上行或下行距离会更新光点、算式和估算结果。这项试算只计入图示两段传播时间。想直接看调整过字幕的版本，可下载[星链完整示例](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-starlink.zip)。本地 `demo` 会按当前版面生成初稿字幕，下载的成品经过逐句调整。
 
 ## 日常两步
 
@@ -84,6 +94,7 @@ npm run story -- make "/路径/材料.docx" --online --max-pages 14 --static-onl
 - 在线结果只作为配图候选。程序筛选分辨率、宽高比、主题和许可元数据，仍需看图确认。搜索繁忙时有限重试，也可从同名英文词条的配图中重新筛选。无可用结果时改用本地示意图，并在报告说明。原理图有合适动作时，可省略额外搜图。
 - 保留本次输出的 `image-lock.json` 与本机 `artifacts/.image-cache`，可用 `npm run story -- make "材料.docx" --offline --reuse-images "/本次输出/image-lock.json" --static-only` 复用已选图库图片。仅选中过 Commons 图片时才输出清单。若之前使用逐页讲稿，要一并传入 `--review`。复用时检查原文指纹、段落、关键词及图片内容，缺文件或内容变化会提示。换机时需在目标机器重新准备图片。
 - 生成时按页检查大纲、样式和页面规格，回读后渲染全部页面，并在独立副本上做文字修改与另存测试。`--static-only` 保留 GenOffice 流程内部的原生动画草稿，不生成连续场景和视频。请用输出中的 `static` 微调。
+- 查看 `composition.json` 了解文字与背景的处理。程序会测量初稿的行宽、边界、可用空间和底图明暗，在条件允许时平衡换行、收紧多余空白、调整文本框或字色。无法判定时保留提醒。人工修改后的文件不再自动调整。输出的 `readability.json` 用实际渲染检查文字是否可见。
 
 ### 使用自己的图库或 AI 插画
 
@@ -134,6 +145,8 @@ npm run story -- make "/路径/材料.docx" --online --preview
 
 ## 用讲稿控制信息和配图
 
+这里有两份用途不同的 JSON。`review.json` 关联 Word 段落，决定做多少页、每页讲什么、用什么图。`talk.json` 关联保存好的 PPTX，用来控制观众能看到的字幕及时间。实际制作时先处理分镜，微调静态稿后再排练。
+
 ```bash
 npm run story -- extract "/路径/材料.docx" --max-pages 12
 npm run story -- make "/路径/材料.docx" --review "/本次提取/review.json" --static-only
@@ -166,6 +179,36 @@ npm run story -- make "/路径/材料.docx" --review "/本次提取/review.json"
 | `art` | 可选，给出本地图片 `file`、署名和授权说明 `credit`、可选来源链接 `source`。图片路径相对 `review.json`，也可用绝对路径。 |
 
 可用自己的摄影、经过核对的高清图库图片或针对该页生成的插画。填写 `art` 后优先使用该本地图像。表格占据独立展示区域，需要同时展示流程图或指定配图时，请在编辑脚本中拆成两页。`--review` 与 `--max-pages` 分属两个阶段，指定讲稿后页数由脚本决定。脚本只在本地使用，检查图片路径后再运行。
+
+## 对着画面排练
+
+保存并关闭微调稿，使用原来的场景目录。下文的路径均需替换为实际文件路径。
+
+```bash
+npm run story -- rehearse "微调后.pptx" --scenes "项目/scenes" --output "排练"
+```
+
+1. 打开返回的 `rehearsal.html`。普通静态稿和 `rehearse` 使用逐页静态画面。已有动画、缺少场景或无法匹配的可见页会阻止生成可对齐的讲稿。隐藏页不参与计时。只有部分页匹配时仍可保留静态文件。
+2. 用缩略图选页，点击每句左边的三角键，或拖动进度条。页内从零秒起算，上方时钟显示整场累计时间。首句从 0 开始，每句到下一句或页尾至少 0.6 秒，每页最多 14 句，每句最多约 42 个汉字。横屏部件、表格和脚注较多时，重点复核自动拆句。讲稿取自可见文字，程序不朗读演讲者备注。
+3. 有「本页动作」的页面可以点选时刻，然后在对应句子下点「取此刻」。例如让“装车的有 438 件”随漏斗图第三行的高亮一起出现。图表、流程以实际镜头的起始位置为准，循环可能从中间开始。手动调过的讲解可以早于或晚于动作。修改不生效时检查相邻句子的间距。
+4. 按「保存讲稿」导出 `talk.json`，也可直接下载 SRT 或 VTT。关闭网页前务必保存。讲稿上限 1 MiB。如需继续修改，用同一份静态稿重新执行 `rehearse` 并附加 `--captions "talk.json"`。重新保存过 PPTX 时重新排练，不修改文件指纹。
+
+```bash
+npm run story -- animate "微调后.pptx" --scenes "项目/scenes" --captions "talk.json" --mobile --vertical --output "放映"
+```
+
+导出影片后，再打开新目录里的 `rehearsal.html`。这里会内嵌经过校验的横屏预览，先选 720p，只有桌面版时选 1080p。可切换静态稿和影片，对照实际动作再改讲解。若选中的影片超过 32 MiB 或浏览器无法解码，会使用静态图。排练页独立运行，修改只保存在当前窗口。导出新的讲稿后，再用上面的命令合成一次便能更新观众看到的内容。
+
+### 横屏、竖屏与观众包
+
+```bash
+npm run story -- animate "微调后.pptx" --scenes "项目/scenes" --captions "talk.json" --audience --vertical --credits "公开署名.md" --output "分享"
+```
+
+- `--preview` 生成 1080p 视频、离线网页与对应的字幕文件。`--mobile` 另存 720p 的横屏视频和网页。`--vertical` 包含 `--preview`，另存 720×1280、每秒 24 帧的 H.264 影片。竖屏版将字幕直接绘入画面，横屏版可加载同名 SRT 或 VTT。所有影片均无音轨。幻灯片仍由讲者手动翻页。
+- 竖屏按当前页面的标题、配图、数值表、流程和可识别的动作重新取景。图表高亮对应原生表格中的行，流程标签按图中的位置还原。未知布局或文字放不下时会保留整页。竖版是便于观看的摘要，演讲者自行加入的细节和小字需另行检查。查看 `preview-vertical.json` 中每页的取景方式、字幕出现帧及高亮变化帧。
+- `--audience` 包含 `--mobile`，在本地多做一个 `audience.zip`，可与 `--vertical` 合用。包内有轻量网页、720p MP4 与字幕、可选竖屏影片、使用说明、项目许可、可选署名和文件校验值。Word、演讲者备注、PPTX、排练页、原始讲稿文件和调试记录不放入观众包。**网页和影片本身仍包含要公开的文字、图像及数字**，请先核对内容。
+- `--credits` 配合 `--audience`，接受已核验的 UTF-8 文本 `.md` 或 `.txt`，上限 512 KiB，全文放入 `credits.txt`。可从 `sources.md` 开始核对署名和授权，改图或调序后更新对应页码，去掉内部资料和不宜公开的链接。未附署名文件时会提示。打包命令不会主动上传。
 
 ## 换模型时怎样保留同一套动画
 
@@ -205,6 +248,10 @@ npm run story -- make "材料.docx" --review "/审校输出/accepted-review.json
 | 光伏发电与电网、开关闭合与灯泡 | `solar`、`circuit`。跟随能量路径，或切换开关观察灯丝。 |
 | 含传送带、扫码及包裹的分拣过程 | `conveyor`。按同一套几何模型生成动图、视频与可拖动的网页视图。 |
 | 热水经过咖啡粉和滤纸，咖啡液滴入壶中 | `brew`。滤杯剖面显示流动先后顺序，速度与水量为原理示意。 |
+| 外啮合齿轮反向旋转 | `gears`。用两根指针比较角度。已指定齿数时支持 18 至 54 齿的部分组合，过大比例或无法短周期循环时保留图文。 |
+| 开口皮带带动两只带轮同向转动 | `belt`。以等径带轮和无打滑的开口传动为例，追踪皮带接头。 |
+| 齿轮反转使齿条直线往返 | `rack`。下方齿条沿水平方向移动，位移与转角相应。 |
+| 曲柄通过连杆带动滑块往复 | `crank`。水平导轨上的滑块在两端换向，连杆保持定长。 |
 | 明确的 3 至 5 步流程 | `route`。节点标签与信号到达时间对齐。四步海上风电路径可画出海底电缆和陆上电网。 |
 | 5 至 120 个明确、可数的对象 | `count`。每个标记对应一个对象。带“多”的数量只画出下限，并补加号。 |
 | 一张简短原表，3 至 6 行、单一非负可比数值列 | `bars`。保留原生表格，旁边的比例条按行高亮。混合单位、多组数值、编号或过长的表格会回到普通表格处理。 |
@@ -225,6 +272,9 @@ npm run story -- make "材料.docx" --review "/审校输出/accepted-review.json
 | `video` | 1080p 连续预览，由已保存的前景与逐页场景离线合成。没有配音，也不代表某款演示软件的录屏。 |
 | `player` | 可直接用浏览器打开的自包含 HTML。单页连续运行，连续播放只在手动启用后开始。需要浏览器支持 H.264。 |
 | `mobilePlayer`、`mobileVideo` | 用 `--mobile` 额外生成的单文件网页和 720p MP4，另保留桌面原版。 |
+| `verticalVideo`、`audience.file` | 带字幕的 9∶16 影片与单独给观众的压缩包，按选项生成。 |
+| `captions.json`、`captions.files`、`rehearsal` | 本次讲稿 `talk.json` 的路径、同步字幕文件列表及离线排练页路径。 |
+| `composition.file` | 初稿排版调整和需人工检查的内容。 |
 | `readability`、`tables`、`verification.editChecks` | 文本可见性检查，生成时核对的原生表格数和兼容处理，以及副本编辑回读情况。 |
 | `scenes` | 该稿对应的场景库。包含全部动态媒体的场景库可随稿移动。只有底图时请保留同目录下的 `recipe.json` 和 `art/`。 |
 | `assets.json`、`story.json` | 每页的取材、图片来源、内容与素材记录。 |

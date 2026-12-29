@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'; img-src data:; media-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>排练与字幕</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f5f4ef;--ink:#132830;--muted:#53666a;--brand:#005c5c;--hair:#cdd3cc;--warm:#faaf50;--mono:ui-monospace,'SFMono-Regular',Consolas,monospace}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 'PingFang SC','Microsoft YaHei',system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:42px;background:none;cursor:pointer;padding:7px 13px;border-radius:6px;border:1px solid var(--hair);white-space:nowrap}
+button:hover{border-color:var(--brand);color:var(--brand)}
+button:disabled{cursor:default;opacity:.42}
+:focus-visible{outline:3px solid #e69835;outline-offset:3px}
+header,main,footer{width:min(1480px,94vw);margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid var(--hair);padding:24px 0}
+h1,h2,p{margin:0}
+h1{font-size:22px;font-weight:650;letter-spacing:.03em}
+h2{font-size:clamp(24px,2.3vw,35px);line-height:1.35;letter-spacing:-.02em;margin:8px 0 16px;overflow-wrap:anywhere}
+small,#stamp{color:var(--muted);font-size:13px}
+#stamp,.time,output{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.actions,.bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.primary{color:white;background:var(--brand);border-color:var(--brand)}
+.primary:hover{color:white;background:#003e40}
+main{display:grid;grid-template-columns:minmax(0,1.24fr) minmax(345px,1fr);gap:clamp(22px,4vw,70px);padding:30px 0}
+aside{min-width:0}
+figure{margin:0;background:#071822;color:#fbfaf1;border-radius:7px;overflow:hidden}
+figure img,figure video{width:100%;aspect-ratio:16/9;object-fit:contain;display:block}
+[hidden]{display:none!important}
+#view{background:transparent;color:#b6dedd;border:1px solid #6e989d;padding:4px 9px;font-size:13px;min-height:34px}
+.caption{display:flex;align-items:center;gap:12px;padding:0 14px 0 0}
+.caption #live{flex:1;min-width:0;border-top:0}
+.moments{padding:8px 0 14px;margin:8px 0 4px;border-bottom:1px solid var(--hair)}
+.moments h3{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--muted)}
+#marks{display:flex;flex-wrap:wrap;gap:6px}
+#marks button{font-size:14px;min-height:35px;padding:5px 9px;max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#marks button span{font:12px var(--mono);color:var(--muted);margin-right:7px}
+#marks button[aria-current=true]{background:#dceae6;border-color:#88b8ac;color:var(--brand)}
+#live{min-height:4.2em;display:flex;align-items:center;padding:.65em 1.2em;font-size:clamp(18px,1.9vw,30px);line-height:1.45;font-weight:550;letter-spacing:.025em;overflow-wrap:anywhere;border-top:1px solid #223942}
+.bar{padding:14px 0}
+#progress{width:100%;margin:0;height:26px;accent-color:var(--brand)}
+#play{min-width:7em}
+#time{margin-left:auto;font-size:14px}
+nav{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:8px 0 14px}
+nav button{padding:0;flex:0 0 clamp(97px,10vw,153px);min-width:0;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr);gap:5px;text-align:left;color:var(--muted);border:2px solid transparent;scroll-snap-align:center}
+nav button[aria-current=true]{border-color:var(--brand);color:var(--ink);background:white}
+nav span{overflow:hidden;text-overflow:ellipsis;padding:3px 6px 5px;font-size:12px}
+nav img{width:100%;display:block;aspect-ratio:16/9}
+#lines{border-top:1px solid var(--hair)}
+.line{border-bottom:1px solid var(--hair);display:grid;grid-template-columns:83px 1fr 37px;gap:8px;padding:16px 0;align-items:start}
+.line.active{border-bottom-color:var(--brand);background:linear-gradient(90deg,#d8e9e4,transparent)}
+.line.active button.jump{color:var(--brand);font-weight:700}
+.line button{border:none;border-radius:0;min-height:34px;padding:4px 6px;font-size:14px}
+.line .jump{display:block;width:100%;text-align:left}
+.line .remove{font-size:22px;color:var(--muted);line-height:1}
+.line label{display:flex;align-items:center;gap:3px;padding-left:5px;font-size:13px;color:var(--muted)}
+.line input{width:65px;background:transparent;border:1px solid var(--hair);border-radius:4px;height:31px;padding:3px;font-size:14px}
+.line input[type=number]{appearance:textfield}
+.line input::-webkit-inner-spin-button{appearance:none}
+.line button.snap{color:var(--brand);font-size:13px;min-height:32px;margin-left:4px;text-decoration:underline;text-underline-offset:3px}
+textarea{width:100%;background:transparent;border:1px solid transparent;resize:vertical;line-height:1.5;min-height:72px;font-size:18px;padding:4px;overflow-wrap:anywhere;overflow-y:hidden}
+textarea:hover,textarea:focus{background:white;border-color:var(--hair)}
+#status{color:var(--brand);font-size:14px;min-height:1.8em;margin:6px 0}
+#status.error{color:#9c331b}
+footer{border-top:1px solid var(--hair);padding:18px 0 36px}
+details{color:var(--muted);font-size:14px}
+summary{cursor:pointer;color:var(--ink);margin-bottom:10px}
+li{margin:5px 0}
+@media(max-width:900px){
+main{grid-template-columns:minmax(0,1fr);padding:16px 0;gap:14px}
+header{align-items:start;flex-direction:column;gap:12px;padding:16px 0}
+#time{font-size:12px}
+.bar{gap:5px}
+button{padding:6px 9px;font-size:14px}
+#play{min-width:5em}
+.line{grid-template-columns:86px minmax(0,1fr) 27px;gap:4px}
+.caption{gap:4px;padding-right:8px}
+.caption #live{padding:.6em .7em;font-size:17px}
+#view{padding:4px 6px;font-size:12px}
+#live{min-height:4em}
+nav button{flex-basis:113px}
+}
+@media(max-width:368px){#time{width:100%;margin-top:4px}.actions{gap:4px}.actions button{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div><h1>排练与字幕</h1><small>在本机编辑，关闭前请保存讲稿。</small></div>
+<div class="actions"><button id="srt">导出 SRT</button><button id="vtt">导出 VTT</button><button class="primary" id="save">保存讲稿</button></div></header>
+<main>
+<aside>
+<figure><img id="shot" alt=""><video id="film" playsinline muted preload="auto" aria-label="本次合成的横屏影片" hidden></video>
+<figcaption class="caption"><div id="live"></div><button id="view" hidden>看静态稿</button></figcaption></figure>
+<div class="bar"><button id="back">上一页</button><button class="primary" id="play">开始排练</button><button id="next">下一页</button><output id="time"></output></div>
+<input type="range" id="progress" min="0" value="0" step="1" aria-label="整场排练时间">
+<div id="moments" class="moments" hidden><h3>本页动作　选一个时刻查看，再用「取此刻」调整句子</h3><div id="marks"></div></div>
+<nav id="pages" aria-label="选择排练页"></nav>
+</aside>
+<section><div id="stamp"></div><h2 id="label"></h2>
+<div id="lines"></div>
+<div class="bar"><button id="add">在当前时间加一句</button><button id="undo">撤销</button></div>
+<div id="status" role="status"></div>
+<small>首句从本页第 0 秒开始。点击句子左侧的三角键跳到该句，每句至少留出 0.6 秒。</small>
+</section>
+</main>
+<footer><details id="quality"><summary>本次校对记录</summary><ul id="checks"></ul></details>
+<small id="mode">使用静态画面排练。导出影片后再打开随附的排练页，即可对照动作。</small>
+<small>讲稿与这一版 PPTX 绑定，字幕会向观众公开。导出讲稿后重新合成即可更新成品。</small></footer>
+<script id="payload" type="application/json">__DATA__</script>
+<script id="editor">
+'use strict';
+(()=>{
+/*@formatter*/
+const el=id=>document.getElementById(id);
+const {timeline,thumbs,checks,marks=[],video}=JSON.parse(el('payload').textContent);
+el('payload').remove();
+const pages=timeline.pages, history=[];
+let pos=0, pageIndex=-1, running=false, start=0, raf, active=-1;
+const film=el('film');
+let moving=false;
+const timeLabel=t=>new Date(t).toISOString().slice(14,22);
+const indexOf=t=>pages.reduce((n,p,i)=>p.startMs<=t?i:n,0);
+const weight=t=>Array.from(t).reduce((n,c)=>n+(/[\x00-\x7F]/.test(c)?.56:1),0);
+const say=(msg,error=false)=>{el('status').textContent=msg;el('status').classList.toggle('error',error)};
+function verify(){
+  for(const p of pages)for(const [i,c] of p.cues.entries()){
+    const where='第 '+p.page+' 页第 '+(i+1)+' 句';
+    if(!c.text.trim() || weight(c.text)>42 || c.text.length>100)return where+'请使用简短的单行文字。';
+    if(!Number.isInteger(c.atMs) || c.atMs<0 || (!i && c.atMs!==0) || (p.cues[i+1]?.atMs??p.durationMs)-c.atMs<600)
+      return where+'与下一句或页尾之间需要至少 0.6 秒。';
+  }
+  return '';
+}
+function remember(){
+  history.push({page:pageIndex,value:JSON.stringify(pages[pageIndex].cues)});
+  if(history.length>50)history.shift();
+  el('undo').disabled=false;
+}
+function pause(){
+  running=false;
+  film.pause();
+  cancelAnimationFrame(raf);
+  el('play').textContent=pos>=timeline.durationMs?'重新排练':'开始排练';
+}
+function seek(t){
+  pos=Math.max(0,Math.min(timeline.durationMs,t));pause();syncFilm();refresh();
+}
+function syncFilm(){
+  if(moving)film.currentTime=Math.min((timeline.durationMs-1)/1000,Math.ceil(pos*24/1000)/24+.0001);
+}
+function view(show){
+  pause();moving=show;film.hidden=!show;el('shot').hidden=show;
+  el('view').textContent=show?'看静态稿':'看动效';
+  el('mode').textContent=show?'正在对照本次横屏影片。':'正在对照静态画面。';
+  syncFilm();
+}
+function still(){
+  view(false);el('view').hidden=true;
+  el('mode').textContent='此浏览器无法播放排练影片。已切回静态画面，讲稿仍可编辑。';
+}
+if(video){
+  film.addEventListener('error',still);
+  film.addEventListener('loadeddata',()=>{
+    if(!Number.isFinite(film.duration)||Math.abs(film.duration*1000-timeline.durationMs)>50){still();return;}
+    el('view').hidden=false;
+    if(!running)view(true);
+  },{once:true});
+  film.addEventListener('ended',()=>{
+    if(moving && running && film.ended){
+      pos=timeline.durationMs;pause();refresh();
+    }
+  });
+  el('view').onclick=()=>view(!moving);
+  film.src=video;
+}
+function markButtons(n){
+  const area=el('marks');
+  area.replaceChildren();
+  for(const {atMs,label}of marks[n]||[]){
+    const button=document.createElement('button'),stamp=document.createElement('span');
+    stamp.textContent=(atMs/1000).toFixed(2)+'s';
+    button.append(stamp,label);button.onclick=()=>seek(pages[n].startMs+atMs);
+    area.append(button);
+  }
+  el('moments').hidden=!area.children.length;
+}
+function refresh(){
+  const n=indexOf(pos),p=pages[n];
+  if(n!==pageIndex){
+    pageIndex=n;active=-1;
+    el('label').textContent=p.label;
+    el('stamp').textContent=String(n+1).padStart(2,'0')+'  /  '+pages.length+'     ·     '+(p.durationMs/1000)+' 秒';
+    el('shot').src=thumbs[n];
+    el('shot').alt='第 '+p.page+' 页的静态画面';
+    el('back').disabled=!n;el('next').disabled=n===pages.length-1;
+    for(const [i,b]of Array.from(el('pages').children).entries())b.setAttribute('aria-current',String(n===i));
+    const nav=el('pages'),b=nav.children[n];
+    nav.scrollLeft=b.offsetLeft-nav.offsetLeft-(nav.clientWidth-b.clientWidth)/2;
+    markButtons(n);createLines();
+  }
+  el('time').textContent=timeLabel(pos)+' / '+timeLabel(timeline.durationMs);
+  el('progress').value=pos;
+  const mark=marks[n]?.findLastIndex(m=>m.atMs<=pos-p.startMs);
+  for(const [i,b]of Array.from(el('marks').children).entries()){
+    if((i===mark)!==(b.getAttribute('aria-current')==='true'))b.setAttribute('aria-current',String(i===mark));
+  }
+  const selected=p.cues.reduce((a,c,i)=>p.startMs+c.atMs<=pos?i:a,0);
+  if(selected!==active){
+    active=selected;
+    for(const [i,b]of Array.from(el('lines').children).entries())b.classList.toggle('active',i===selected);
+  }
+  el('live').textContent=p.cues[selected]?.text||'';
+}
+function resizeText(t){t.style.height='auto';t.style.height=(t.scrollHeight+3)+'px'}
+window.addEventListener('resize',()=>el('lines').querySelectorAll('textarea').forEach(resizeText));
+function createLines(){
+  const p=pages[pageIndex];active=-1;el('lines').replaceChildren();
+  p.cues.forEach((c,i)=>{
+    const div=document.createElement('div'),column=document.createElement('div');
+    div.className='line';
+    const jump=document.createElement('button');
+    jump.className='jump';jump.textContent='▶ '+String(i+1).padStart(2,'0');
+    jump.setAttribute('aria-label','定位到第 '+(i+1)+' 句');jump.onclick=()=>seek(p.startMs+c.atMs);
+    const label=document.createElement('label'),at=document.createElement('input');
+    at.type='number';at.min=0;at.max=(p.durationMs-600)/1000;at.step='.001';at.value=c.atMs/1000;
+    at.disabled=i===0;at.setAttribute('aria-label','第 '+(i+1)+' 句起始秒数');
+    at.onfocus=pause;
+    at.onchange=()=>{
+      const old=c.atMs;
+      c.atMs=Number.isFinite(at.valueAsNumber)?Math.round(at.valueAsNumber*1000):-1;
+      const issue=verify();
+      if(issue){c.atMs=old;at.value=old/1000;say(issue,true);return;}
+      if(c.atMs===old)return;
+      const next=c.atMs;c.atMs=old;remember();c.atMs=next;
+      say('已调整时间。');seek(p.startMs+c.atMs);
+    };
+    label.append(at,'秒');column.append(jump,label);
+    if(i){
+      const snap=document.createElement('button');
+      snap.className='snap';snap.textContent='取此刻';
+      snap.setAttribute('aria-label','将第 '+(i+1)+' 句移到当前播放时间');
+      snap.onclick=()=>{
+        pause();
+        const t=pos-p.startMs;
+        if(t-p.cues[i-1].atMs<600 || (p.cues[i+1]?.atMs??p.durationMs)-t<600){
+          say('请在前后两句之间选一个时刻，每句至少留出 0.6 秒。',true);return;
+        }
+        if(t!==c.atMs)remember();
+        c.atMs=t;at.value=t/1000;refresh();say('第 '+(i+1)+' 句已移到本页 '+(t/1000)+' 秒。');
+      };
+      column.append(snap);
+    }
+    const text=document.createElement('textarea');text.value=c.text;text.maxLength=100;
+    text.rows=Math.max(2,Math.ceil(weight(c.text)/16));
+    text.setAttribute('aria-label','第 '+(i+1)+' 句字幕');
+    // Focus may move through a field when tabbing to another control.
+    // Only an actual edit belongs on the undo stack.
+    let edited=false;
+    text.onfocus=()=>{pause();edited=false};
+    text.oninput=()=>{
+      const value=text.value.replace(/[\u0000-\u001f\u007f]+/gu,' ');
+      if(!edited && c.text!==value){remember();edited=true;}
+      c.text=value;
+      resizeText(text);
+      const issue=verify();say(issue||'已修改，请保存讲稿。',!!issue);
+      refresh();
+    };
+    const remove=document.createElement('button');remove.textContent='×';remove.className='remove';remove.disabled=p.cues.length===1;
+    remove.setAttribute('aria-label','移除第 '+(i+1)+' 句');
+    remove.onclick=()=>{
+      pause();remember();p.cues.splice(i,1);p.cues[0].atMs=0;
+      createLines();refresh();say('已移除一句，可撤销。');
+    };
+    div.append(column,text,remove);el('lines').append(div);resizeText(text);
+  });
+}
+function tick(){
+  if(!running)return;
+  if(!moving || !film.seeking)pos=Math.min(timeline.durationMs,Math.round(moving?film.currentTime*1000:performance.now()-start));
+  refresh();
+  if(pos===timeline.durationMs)pause();else raf=requestAnimationFrame(tick);
+}
+function toggle(){
+  if(running){pause();return;}
+  const issue=verify();if(issue){say(issue,true);return;}
+  if(pos===timeline.durationMs)seek(0);
+  if(moving)film.play().catch(()=>{if(moving && running)still()});
+  running=true;start=performance.now()-pos;el('play').textContent='暂停排练';tick();
+}
+el('progress').max=timeline.durationMs;el('progress').oninput=e=>seek(Number(e.target.value));
+el('back').onclick=()=>{if(pageIndex>0)seek(pages[pageIndex-1].startMs)};
+el('next').onclick=()=>{if(pageIndex+1<pages.length)seek(pages[pageIndex+1].startMs)};
+el('play').onclick=toggle;
+el('undo').disabled=true;
+el('undo').onclick=()=>{
+  if(!history.length)return;
+  const item=history.pop();pause();
+  pages[item.page].cues=JSON.parse(item.value);
+  pageIndex=-1;el('undo').disabled=!history.length;
+  seek(pages[item.page].startMs);say('已撤销上一步。');
+};
+el('add').onclick=()=>{
+  pause();
+  const p=pages[pageIndex],atMs=Math.round(pos-p.startMs);
+  if(p.cues.length>=14 || atMs>p.durationMs-600 || p.cues.some(c=>Math.abs(c.atMs-atMs)<600)){
+    say('请先拖动进度条，在距离其他句子和页尾至少 0.6 秒的位置停下。',true);return;
+  }
+  remember();p.cues.push({atMs,text:''});p.cues.sort((a,b)=>a.atMs-b.atMs);
+  createLines();refresh();el('lines').children[active].querySelector('textarea').focus();
+  say('请填写新句子，内容会出现在公开字幕中。');
+};
+for(const ext of ['srt','vtt','save'])el(ext).onclick=()=>{
+  pause();const issue=verify();if(issue){say(issue,true);return;}
+  const json=ext==='save',s=json?JSON.stringify(timeline,null,2)+'\n':subtitleFile(timeline,ext==='vtt');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([s],{type:json?'application/json':'text/plain;charset=utf-8'}));
+  a.download=json?'talk.json':'preview.'+ext;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  say('已请求下载 '+a.download+'，请保留这个文件。');
+};
+for(const [i,p] of pages.entries()){
+  const b=document.createElement('button'),img=document.createElement('img'),title=document.createElement('span');
+  img.src=thumbs[i];img.alt='';title.textContent=p.page+'　'+p.label;
+  b.append(img,title);b.onclick=()=>seek(p.startMs);el('pages').append(b);
+}
+for(const txt of checks){const li=document.createElement('li');li.textContent=txt;el('checks').append(li);}
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,textarea,button'))return;
+  if(e.key===' '){e.preventDefault();toggle();}
+  if(e.key==='ArrowRight')el('next').click();
+  if(e.key==='ArrowLeft')el('back').click();
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+refresh();
+})();
+</script>
+</body></html>

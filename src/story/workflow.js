@@ -14,11 +14,14 @@ import { directedScene } from './visuals.js';
 import { createFrames, motionBudget, needsRebudget } from './video.js';
 import { animateStory, directPlan, inspectScenes } from './motion.js';
 import { inspectDeck, compareRenders, verifyEdit, motionSheets } from './qa.js';
+import { makePortrait } from './portrait.js';
 import { makePreview, mobilePreview } from './preview.js';
 import { auditVisuals } from './quality.js';
 import { ensureTables } from './tables.js';
 import { loadProposal, examineProposal, promptFor } from './reviews.js';
 import { writePlayer } from './player.js';
+import {audienceZip,audienceCredits} from './audience.js';
+import { captionDraft, loadCaptions, rehearsal, saveCaptions } from './captions.js';
 import { artifacts, inRun, officeCLI, readJSON, two, writeJSON } from './run.js';
 import { sampleHash, storyDraft, authorPage, outlineFor, timing } from '../../examples/starlink-film/story.js';
 import { example, starlinkLibrary, loopProfile, layout } from '../../examples/starlink-film/library.js';
@@ -201,6 +204,8 @@ async function buildGeneric(run, source, draft, options) {
   const imageLock = choices.choices.length ? path.join(run.dir,'image-lock.json') : undefined;
   if (imageLock) await writeJSON(imageLock,choices);
   const composed = composeGeneric(draft, photos);
+  if(composed.pages.some(p=>['gears','rack','belt','crank'].includes(p.variant)))
+    for(const page of composed.pages)if(['cover','closing'].includes(page.variant))page.theme='workshop';
   if(options.theme==='warm'){
     composed.theme='warm';
     for(const page of composed.pages)if(pictureScene(page.motion?.kind))page.theme='warm';
@@ -323,14 +328,44 @@ async function preparePlayback(run, from, { preview, mode }, inputBytes) {
 }
 
 
+async function planTalk(input,scenes,custom,options) {
+  if(!scenes)throw Error('请用 --scenes 指定与静态稿匹配的场景目录');
+  if(path.extname(input).toLowerCase()!=='.pptx' || (await stat(input)).size>30*1024*1024)
+    throw Error('请选择 30 MiB 以内的 PPTX');
+  const bytes=await readFile(input);
+  const library=await readJSON(path.join(scenes,'index.json'));
+  const {matches,plan}=await inspectScenes(bytes,library);
+  const classic=library.scenes.length===layout.length && library.scenes.every((e,i)=>e.scene===layout[i].scene);
+  const initial=captionDraft({sourceSha256:sha256(bytes),plan:directPlan(plan,matches,classic?timing:undefined),matches},options);
+  if(custom)return {timeline:await loadCaptions(custom,initial.timeline),warnings:[],count:matches.length,marks:initial.marks};
+  return {...initial,count:matches.length};
+}
+
+export async function rehearseWorkflow(file,options={}) {
+  const input=path.resolve(file);
+  return inRun('rehearse',{input,...options},async run=>{
+    const {timeline,warnings,count,marks}=await planTalk(input,options.scenes,options.captions);
+    const qa=await inspectDeck(run,input,'static',count);
+    if(sha256(await readFile(input))!==timeline.sourceSha256)throw Error('排练准备期间静态稿有变动，请另存后重新生成');
+    const captions=await saveCaptions(run.dir,timeline);
+    const editor=await rehearsal(run.dir,timeline,qa,{warnings,marks});
+    return {captions,rehearsal:editor,grid:qa.grid,warnings};
+  },{output:options.output});
+}
+
 async function finish(run, input, options, knownStatic) {
-  if (options.mobile) options = {...options,preview:true};
+  if(options.credits && !options.audience)throw Error('--credits 仅用于 --audience 观众包');
+  if(options.audience)options={...options,mobile:true};
+  const credits=await audienceCredits(options.credits);
+  if (options.mobile || options.vertical) options = {...options,preview:true};
   const requested = options.scenes && path.resolve(options.scenes);
   const mode = options.mode || (requested ? 'loops' : 'native');
   if (!requested && (mode !== 'native' || options.preview)) throw Error('连续画面或视频预览需要 --scenes 指向同一套场景库');
   const inputBytes = (await stat(input)).size;
   if (inputBytes > 30 * 1024 * 1024) throw Error('PPTX 文件超过 30 MiB，请分卷处理');
   const fingerprint = sha256(await readFile(input));
+  if(options.captions && !options.preview)throw Error('导入讲稿时请同时选择 --preview、--mobile 或 --vertical');
+  const custom=options.captions && (await planTalk(input,requested,options.captions)).timeline;
   const source = requested ? await preparePlayback(run, requested, { ...options, mode }, inputBytes) : {};
   const deck = await animateStory(run, input, source.directory, { timing: source.sample ? timing : undefined, mode, fingerprint });
   const n = deck.plan.slides.length;
@@ -359,17 +394,31 @@ async function finish(run, input, options, knownStatic) {
       if (!sameMedia || !pageStructureUnchanged) warnings.push({message:label+' 副本另存时媒体或页面结构发生变化，请查看编辑核验报告'});
     }
   }
-  let video, player, sampled, mobileVideo, mobilePlayer;
+  let video, player, sampled, mobileVideo, mobilePlayer, verticalVideo, captions, editor, audience;
   if (options.preview) {
     if (canPreview) {
+      const draft=captionDraft(deck);
+      const talk=custom?{timeline:custom,warnings:[],marks:draft.marks}:draft;
+      if(talk.timeline.sourceSha256!==deck.sourceSha256)throw Error('讲稿和静态稿没有对齐');
+      warnings.push(...talk.warnings);
+      const {timeline}=talk;
       const preview = await makePreview(run, source.directory, deck);
       video = preview.file;
-      player = await writePlayer(run.dir, source.directory, deck, preview, staticQA);
+      captions=await saveCaptions(run.dir,timeline,preview,options);
+      let rehearsalPreview=preview;
+      player = await writePlayer(run.dir, source.directory, deck, preview, staticQA,{timeline});
       if (options.mobile) {
         const {report,compact} = await mobilePreview(run,source.directory,preview);
         mobileVideo = report.file;
-        mobilePlayer = await writePlayer(run.dir,source.directory,deck,preview,staticQA,{compact});
+        rehearsalPreview=report;
+        mobilePlayer = await writePlayer(run.dir,source.directory,deck,preview,staticQA,{compact,timeline});
         await writeJSON(path.join(run.dir,'preview-mobile.json'),report);
+      }
+      editor=await rehearsal(run.dir,timeline,staticQA,{warnings:talk.warnings,marks:talk.marks,preview:rehearsalPreview});
+      if (options.vertical)verticalVideo=(await makePortrait(run,source.directory,deck,preview,timeline)).file;
+      if(options.audience){
+        audience=await audienceZip(run.dir,{vertical:!!verticalVideo,credits});
+        if(!credits)warnings.push({message:'观众包未附署名文件。转发前请核对图像与文字的授权和署名，可用 --credits 加入已检查的说明。'});
       }
       if (deck.mode==='loops') {
         sampled=await motionSheets(run.dir,deck);
@@ -381,6 +430,7 @@ async function finish(run, input, options, knownStatic) {
   const native = deck.native;
   const result = {
     static: deck.static, dynamic: deck.film, native: deck.animated, mode: deck.mode, video, player, mobileVideo, mobilePlayer,
+    verticalVideo, captions, rehearsal:editor, audience,
     scenes: source.directory, originalScenes: requested, plan: native.planPath, checks: path.join(run.dir, 'film-verification.json'),
     verification: { pages: n, editChecks, motionLayers: deck.media.length, nativeObjects: native.report.animatedObjects,
       skipped: native.report.skippedSlides, structure: deck.structural, staticLayout: staticQA.counts, dynamicLayout: filmQA.counts,
@@ -425,13 +475,23 @@ export async function makeWorkflow(file, options = {}) {
     const readability = await auditVisuals(staticQA.directory,staticQA.files,spec.spec,scenes);
     const edit = await verifyEdit(run, inputDeck);
     const warnings = [...draft.warnings, ...run.state.warnings, ...generated.report.warnings,...readability.warnings];
+    let staticCaptions,staticRehearsal;
+    if(options.staticOnly) {
+      const talk=await planTalk(inputDeck,scenes,undefined,{optional:true});
+      if(talk.timeline){
+        staticCaptions=await saveCaptions(run.dir,talk.timeline);
+        staticRehearsal=await rehearsal(run.dir,talk.timeline,staticQA,{warnings:talk.warnings,marks:talk.marks,readability,composition:spec.composition});
+      }
+      warnings.push(...talk.warnings);
+    }
     if (generated.tables?.restored.length) warnings.push({message:'GenOffice 漏写了原生表格，已依据已核对的页面规格补齐并逐格复查。涉及页码为 '+generated.tables.restored.join('、')});
     if (staticQA.issues.length) warnings.push({ message: '静态稿版面提醒见 ' + staticQA.directory + '/audit.json' });
     if (!edit.sameMedia || !edit.pageStructureUnchanged) warnings.push({ message: 'GenOffice 另存时媒体或几何发生变化，详见独立副本编辑核验' });
     const base = {
-      input, ...files, activeReview, motionPlan, imageLock, candidateReview, readability, sources, sourceSha256: source.sha256,
+      input, ...files, activeReview, motionPlan, imageLock, candidateReview, composition:spec.composition, readability, sources, sourceSha256: source.sha256,
       treatment: sample ? 'starlink' : treatment.showcase ? 'showcase' : options.review ? 'reviewed' : 'extractive',
       static: inputDeck, scenes, pages: draft.pages.length, staticGrid: staticQA.grid,
+      captions:staticCaptions,rehearsal:staticRehearsal,
       staticChecks: staticQA.directory, tables:generated.tables, cleanup: generated.cleanup, editReadback: edit.readback, warnings
     };
     await writeJSON(path.join(run.dir, 'static-result.json'), base);

@@ -3,6 +3,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { sha256 } from './document.js';
 import { two, writeJSON } from './run.js';
 import { encodeLoop } from './loops.js';
+import { driveFor, driveNames } from './mechanics.js';
 import { literalCount } from './direction.js';
 
 export async function probeVideo(exec, file) {
@@ -70,7 +71,8 @@ export function frameBudget(available, remaining) {
   const cost = {orbit:6.3, route:0.68, launch:0.45, altitude:2.5, phased:3.1, handoff:3.75,
     laser:4.25, network:1.65, propagation:1.15, plate:0.37, obstruction:2.35, delivery:1.42,
     wind:3.6, gallery:0.4, table:0.35, count:0.62, bars:0.65,
-    trend:0.72, share:0.88, funnel:0.6, conveyor:3.1, solar:2.4, circuit:1.7, water:3.0,brew:2.6};
+    trend:0.72, share:0.88, funnel:0.6, conveyor:3.1, solar:2.4, circuit:1.7, water:3.0,brew:2.6,
+    gears:6.4, belt:3.9, rack:3.7, crank:3.6};
   const units = remaining.map(p => (Object.hasOwn(cost,p.variant) ? cost[p.variant] : 1.1)*(p.duration || 8)/8);
   const portion = units[0]/units.reduce((sum,n)=>sum+n,0);
   return Math.min(12*MiB,Math.floor(available * portion));
@@ -99,6 +101,7 @@ export async function createFrames(run, pages, sceneProvider, { video = false, l
     await writeFile(file, image, { flag: 'wx', mode: 0o600 });
     const count = page.variant==='count' && literalCount(page.body);
     const record = { page: page.id, scene: page.scene || 'illustration', phase: offset,
+      ...(driveNames.includes(page.variant) ? {drive:driveFor(page)} : {}),
       ...(page.variant === 'route' ? { flowCount: page.flow.length } : {}),
       ...(page.series ? {series:page.series} : {}),
       ...(count ? {countLabel: String(count.amount)+(count.more?'+':'')+count.unit} : {}),

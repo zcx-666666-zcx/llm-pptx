@@ -1,0 +1,93 @@
+{
+  "sourceSha256": "75907bc026b19f8b7f1f7fb338a2c505a98a3b84a3a86f8541ff6eb1b75cfc2a",
+  "pages": [
+    {
+      "blocks": [
+        1,
+        2
+      ],
+      "title": "转一圈，能做什么？",
+      "body": "手柄转了一圈。 另一端的零件也转了一圈吗？",
+      "query": "",
+      "sources": [],
+      "notes": "请大家先别看答案，用手比画一下另一头可能怎么动。",
+      "seconds": 6
+    },
+    {
+      "blocks": [
+        3,
+        4
+      ],
+      "title": "大轮只转半圈",
+      "body": "让 20 齿的小齿轮顺时针转一圈。与它外啮合的大齿轮有 40 齿，正好逆时针转半圈。",
+      "query": "",
+      "sources": [
+        "https://khkgears.net/new/gear_knowledge/gear-nomenclature/speed-ratio.html",
+        "https://mechanicsmap.psu.edu/websites/12_rigid_body_kinematics/12-3_belt_and_gear_driven_systems/belt_and_gear_driven_systems.html"
+      ],
+      "notes": "盯住小轮的标记。它第一次回到起点时，看看大轮标记到了哪里。传动比取决于齿数。",
+      "seconds": 10,
+      "caption": "齿轮 · 转速与方向"
+    },
+    {
+      "blocks": [
+        5,
+        6
+      ],
+      "title": "隔开两根轴",
+      "body": "用一条不交叉的皮带连接两个带轮。皮带不打滑时，两轮同向转动，轮缘走过的距离相等。",
+      "query": "",
+      "sources": [
+        "https://mechanicsmap.psu.edu/websites/12_rigid_body_kinematics/12-3_belt_and_gear_driven_systems/belt_and_gear_driven_systems.html"
+      ],
+      "notes": "沿着亮色接头走一圈，先经过上边，再绕过右轮。这里两轮一样大，皮带始终张紧。",
+      "seconds": 9,
+      "caption": "皮带 · 传递距离"
+    },
+    {
+      "blocks": [
+        7,
+        8
+      ],
+      "title": "让门滑开",
+      "body": "小齿轮顺时针转动，推着下方的齿条向左直线移动。反转齿轮，门就沿着原路滑回来。",
+      "query": "",
+      "sources": [
+        "https://khkgears.net/pdf/cp-tech.pdf"
+      ],
+      "notes": "门固定在齿条上。要把门送回去，先看看小齿轮需要做什么。",
+      "seconds": 9,
+      "caption": "齿条 · 从转动到平移"
+    },
+    {
+      "blocks": [
+        9,
+        10
+      ],
+      "title": "转一圈，推拉一次",
+      "body": "曲柄上的偏心销沿圆周转动。连杆一推一拉，滑块沿导轨往返一次。仔细看，它在哪里慢下来？",
+      "query": "",
+      "sources": [
+        "https://mtrc.utk.edu/wp-content/uploads/sites/45/2019/09/crank_slider.pdf"
+      ],
+      "notes": "在距离两端很近的位置停一下。曲柄在继续转，滑块先慢下来，到端点时停一瞬，再反向。",
+      "seconds": 10,
+      "caption": "曲柄滑块 · 连续往返"
+    },
+    {
+      "blocks": [
+        11,
+        12
+      ],
+      "title": "怎样让门自己回来？",
+      "body": "如果手柄只能朝一个方向转，你会选哪种机构？ 想一想，哪个零件能主动把门拉回来。",
+      "query": "",
+      "sources": [
+        "https://mtrc.utk.edu/wp-content/uploads/sites/45/2019/09/crank_slider.pdf"
+      ],
+      "notes": "把门和滑块连在一起。曲柄转过半圈打开门，再转半圈，连杆就把门拉回。",
+      "seconds": 8,
+      "caption": "让曲柄继续转，连杆就会把滑块拉回来。"
+    }
+  ]
+}

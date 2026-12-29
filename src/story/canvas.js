@@ -247,7 +247,7 @@ export async function photoScene(page, file, scale = 1.5) {
     fill(ctx, gradient(ctx, right ? [1250, 0, 150, 650] : [0, 0, 1180, 640],
       [[0, warm?'#180E0A':'#061421'], [1, palette[Math.floor(rand() * palette.length)]]]));
   }
-  if(warm&&(file || white))return morningLight(canvas,rand,right,white,variant);
+  if((warm&&(file || white)) || (page.theme==='workshop' && file && full))return morningLight(canvas,rand,right,white,variant);
   const accent = white ? '#B64D16' : '#FFD098', blue = white ? '#187598' : '#8ADEFB';
   const paths = [];
   const amplitude = 65 + rand() * 100, frequency = 1.9 + rand() * 2.6;
