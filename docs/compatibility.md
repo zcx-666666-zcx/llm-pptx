@@ -49,6 +49,12 @@
 
 按播放继续。演示稿中只有媒体与当前版面匹配的场景才启用相应控制。MP4 和 PPTX 均不包含这些网页操作按钮。交互版按页载入视频，浏览器仍需在内存中保存整个 HTML。低内存设备优先选 720p MP4。
 
+## 0.3.1 跨设备复核
+
+在 Intel Mac 的 GenOffice 0.15.259 生成静态稿，原文件转到 Windows x64 的 GenOffice 0.12.446 后逐页审计、渲染。0.3.0 的星链与物流第 7 页各有一处标题换行溢出。修订后星链 12 页、物流 7 页与机械 6 页均通过 Windows 版面审计。此次修复针对字体替换导致的单行标题换行，其他机器与自定义字体仍需看实际渲染。
+
+初稿的 `composition.json` 用 `font-margin` 记录页码、文本框和调整前后的字号。已保存稿不会自动改小文字。遇到 `text_overflow` 时先打开该页检查，必要时在副本上缩短标题或调小字号。保留原文件和 `scenes`，另存后重新排练。不要把旧讲稿直接绑定到新文件。
+
 ## 0.3.0 实测记录
 
 | 环境 | 验证范围 |
@@ -74,7 +80,7 @@
 
 ## 验收边界
 
-在完整源码目录运行 `npm run proof:player -- "成品/player.html" --engine chrome --play-through` 可用已安装的 Chrome 复查。排练页使用 `npm run proof:rehearsal -- "成品/rehearsal.html" --page 2`，同目录保留 `talk.json`。详见[播放器实测指南](https://github.com/zcx-666666-zcx/llm-pptx/blob/v0.3.0/CONTRIBUTING.md#实测播放器)。精简技能包不安装浏览器测试依赖。
+在完整源码目录运行 `npm run proof:player -- "成品/player.html" --engine chrome --play-through` 可用已安装的 Chrome 复查。排练页使用 `npm run proof:rehearsal -- "成品/rehearsal.html" --page 2`，同目录保留 `talk.json`。详见[播放器实测指南](https://github.com/zcx-666666-zcx/llm-pptx/blob/v0.3.1/CONTRIBUTING.md#实测播放器)。精简技能包不安装浏览器测试依赖。
 
 源码中的单元测试覆盖文档提取、对象指纹、数据匹配、媒体结构、编辑保护与放映控制。运行 `npm run check` 检查仓库。分发的精简技能包只带运行命令。对每份成品另看渲染总览、各页截图、`readability.json`、`render-comparison.json` 和循环动图抽检。像素检测能够提示缺字和低对比度的风险，不能替代人工检查。
 

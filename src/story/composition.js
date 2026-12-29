@@ -21,6 +21,30 @@ function measure(run,theme) {
   const width=Math.max(nominal,ctx.measureText(r.text).width)+Math.max(0,(r.spacingPt||0)*4/3)*(r.text.length-1);
   return {width,height:size*1.12};
 }
+
+// Older GenOffice uses an estimated width and extra inset even when
+// the original font is absent. Apply the same estimate on the authoring
+// machine so exchanging a deck doesn't send its last glyph to a new line.
+export function fallbackScale(runs,boxWidth) {
+  const width=runs.reduce((v,r)=>v+Array.from(r.text).reduce((s,ch)=>
+    s+(/[^\x00-\x7F]/.test(ch)?1:0.58),0)*r.sizePt*(r.bold?1.41:1.36),0);
+  return (boxWidth-8)/width;
+}
+function reserveHeadingWidth(el,theme) {
+  if(el.paragraphs.length!==1)return;
+  const [p]=el.paragraphs;
+  if(p.bullet || p.runs.length!==1 || p.runs[0].link)return;
+  const [run]=p.runs, resolved={...theme.text[run.style],...run};
+  if(!resolved.bold || !(resolved.sizePt>=24) || !east.test(run.text))return;
+  const scale=fallbackScale([resolved],el.w);
+  // Only a near fit is a candidate. Leave long headings to the wrapping
+  // pass, and do not make small headings smaller than the type hierarchy.
+  if(scale<.83 || scale>=1)return;
+  const sizePt=Math.max(24,Math.floor(resolved.sizePt*scale));
+  if(sizePt>=resolved.sizePt)return;
+  run.sizePt=sizePt;
+  return {action:'font-margin',fromPt:resolved.sizePt,toPt:sizePt};
+}
 export function textBounds(el,theme) {
   let height=0,rows=0,widest=0;
   for (const p of el.paragraphs) {
@@ -142,6 +166,8 @@ export function composePage(content,theme,backdrop) {
   const texts=items.filter(e=>e.type==='text' && e.paragraphs?.length);
   for(const [i,el] of texts.entries()){
     if(el.rot || el.valign!=='top' || !visibleText(el).trim()) continue;
+    const margin=reserveHeadingWidth(el,theme);
+    if(margin)changes.push({box:i+1,...margin});
     const before=textBounds(el,theme), until=following(el,items)-el.y;
     const room=Math.floor(until-7), box=i+1;
     const conflict=el.h>until;

@@ -6,7 +6,7 @@ import { pictureScene, literalCount } from './direction.js';
 import { chartKinds,comparisonLayout } from './comparison.js';
 import { chooseFonts } from '../office-command.js';
 import { driveNames, driveFor } from './mechanics.js';
-import { composePage, sampleBackdrop } from './composition.js';
+import { composePage, fallbackScale, sampleBackdrop } from './composition.js';
 
 export const style = {
   colors: { background: '#061120', text: '#F9FCFF', muted: '#DDEBF6', accent1: '#FFBE79', accent2: '#98E3F7',
@@ -39,8 +39,11 @@ const chinese = new Intl.Segmenter('zh-CN', {granularity:'word'});
 // Intl.Segmenter varies across ICU versions. These pairs protect units,
 // ordinals, figure references and the repeated terms in technical captions.
 const terms=new Set('邮轮 链路 网关 上传 下载 光速 星链 天线 齿轮 齿条 皮带 连杆 曲柄 装车 分拣 扫码 签收 走完 到站 入库 出库 交接 试算'.split(' '));
+const compounds=['传送带','分拣机','装车口'];
 export function keepTogether(previous,next) {
   const a=previous.trimEnd(),b=next.trimStart();
+  if(compounds.some(word=>a.endsWith(word[0]) && b.startsWith(word.slice(1)) ||
+    a.endsWith(word.slice(0,2)) && b.startsWith(word[2])))return true;
   if(terms.has(a.slice(-1)+b.slice(0,1)) ||
       /(?:把|朝|沿|从|和|与|以及|通过)$/u.test(a) && /^\p{Script=Han}/u.test(b) ||
       /\d\s*多?$/u.test(a) && /^(?:多|余)?(?:艘|件|人|台|颗|张)/u.test(b))return true;
@@ -375,9 +378,7 @@ export function materializePage(content,theme,legacy=false) {
     // character a little wider than its nominal em. Only tighten lines
     // that are close to fitting. Leave genuine multi-line text alone.
     for(const para of element.paragraphs||[]) {
-      const width=para.runs.reduce((v,r)=>v+Array.from(r.text).reduce((s,ch)=>
-        s+(/[^\x00-\x7F]/.test(ch)?1:0.58),0)*r.sizePt*(r.bold?1.41:1.36),0);
-      const fit=(element.w-8)/width;
+      const fit=fallbackScale(para.runs,element.w);
       if(fit>=0.83 && fit<1) for (const r of para.runs) r.sizePt=Math.max(10,Math.floor(r.sizePt*fit));
     }
   }

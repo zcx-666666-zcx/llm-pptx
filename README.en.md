@@ -1,6 +1,6 @@
 # llm-pptx
 
-[中文说明](README.md) · [Download the skill](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-skill.zip) · [Watch the 36-second reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-preview.mp4) · [Release files and checksums](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.3.0)
+[中文说明](README.md) · [Download the skill](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-skill.zip) · [Watch the 36-second reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-preview.mp4) · [Release files and checksums](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.3.1)
 
 Start with a Word document. Review an editable slide deck and save your changes. Then animate a signal as it moves between satellites, turn the small gear by hand, or point to the exact order count behind a change in a graph.
 
@@ -12,15 +12,15 @@ To watch, unzip an audience package and open `player-mobile.html` locally. To ed
 
 | Presentation | In the HTML player | Audience | Full example |
 | --- | --- | --- | --- |
-| Starlink · 12 slides · 101s | Step through the satellite handover on slide 6. Adjust both distances on slide 9 to estimate signal travel time | [Watch](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-starlink-audience.zip) | [Edit](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-starlink.zip) |
-| Mechanical motion · 6 slides · 52s | On slides 2–5, press 3 and drag the driving wheel. Try J and L for fine adjustments | [Watch](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-mechanics-audience.zip) | [Edit](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-mechanics.zip) |
-| A parcel on the night shift · 7 slides · 57s | Rotate the sorter. Compare two rows of simulated operations data on slides 3–6 | [Watch](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-dispatch-audience.zip) | [Edit](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-dispatch.zip) |
+| Starlink · 12 slides · 101s | Step through the satellite handover on slide 6. Adjust both distances on slide 9 to estimate signal travel time | [Watch](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-starlink-audience.zip) | [Edit](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-starlink.zip) |
+| Mechanical motion · 6 slides · 52s | On slides 2–5, press 3 and drag the driving wheel. Try J and L for fine adjustments | [Watch](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-mechanics-audience.zip) | [Edit](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-mechanics.zip) |
+| A parcel on the night shift · 7 slides · 57s | Rotate the sorter. Compare two rows of simulated operations data on slides 3–6 | [Watch](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-dispatch-audience.zip) | [Edit](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-dispatch.zip) |
 
 Use the arrow keys to advance, Space to pause, G to browse slides, V to toggle captions and A for continuous playback. Where available, C steps through a process and 3 opens the page's interactive view. These controls belong to the browser player. On phones that limit local HTML, play `preview-vertical.mp4` directly.
 
 ![Frames from three exported portrait videos](docs/demo/mobile.jpg)
 
-[Watch Starlink in portrait](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-starlink-vertical.mp4) · [Photo and reference credits](docs/demo/starlink-credits.md) · Other offline examples cover [energy](examples/energy/energy.md) and [coffee brewing](examples/coffee/coffee.md).
+[Watch Starlink in portrait](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-starlink-vertical.mp4) · [Photo and reference credits](docs/demo/starlink-credits.md) · Other offline examples cover [energy](examples/energy/energy.md) and [coffee brewing](examples/coffee/coffee.md).
 
 ## Create your own
 

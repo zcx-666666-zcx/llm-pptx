@@ -73,7 +73,7 @@ npm run story -- demo --classic --offline
 npm run story -- make examples/starlink-film/星链.docx --generic --offline --static-only
 ```
 
-第 9 页在网页中提供传播时间试算。改变上行或下行距离会更新光点、算式和估算结果。这项试算只计入图示两段传播时间。想直接看调整过字幕的版本，可下载[星链完整示例](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.0/llm-pptx-0.3.0-starlink.zip)。本地 `demo` 会按当前版面生成初稿字幕，下载的成品经过逐句调整。
+第 9 页在网页中提供传播时间试算。改变上行或下行距离会更新光点、算式和估算结果。这项试算只计入图示两段传播时间。想直接看调整过字幕的版本，可下载[星链完整示例](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-starlink.zip)。本地 `demo` 会按当前版面生成初稿字幕，下载的成品经过逐句调整。
 
 ## 日常两步
 

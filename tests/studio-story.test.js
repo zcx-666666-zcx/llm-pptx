@@ -7,7 +7,7 @@ import JSZip from 'jszip';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createCanvas} from '@napi-rs/canvas';
-import {style,words,projectLines,keepTogether} from '../src/story/layout.js';
+import {style,words,projectLines,keepTogether,materializePage} from '../src/story/layout.js';
 import {composePage,contrastChoice,textBounds} from '../src/story/composition.js';
 import {exploration,difference,signalEstimate} from '../src/story/explore.js';
 import {captionDraft,phrases,rehearsal,saveCaptions,validateCaptions,subtitleFile,loadCaptions} from '../src/story/captions.js';
@@ -36,6 +36,45 @@ test('a real contact between two boxes is repaired by releasing unused height wi
   assert(textBounds(first,style).height<=first.h && first.h+first.y+7===second.y);
   assert.deepEqual(first.paragraphs,before.elements[0].paragraphs);
   assert.deepEqual(composePage(result.page,style).changes,[]);
+});
+test('new Chinese headings keep a single line when a saved Mac deck is opened by a fallback renderer',()=>{
+  for(const [value,token,width,height,top,next,limit] of [
+    ['海面上空的激光接力','title',473,79,180,281,36],
+    ['下一班，追踪同一只包裹','heading',487,71,214,307,30]
+  ]){
+    const title=words(72,top,width,height,value,token,'white');
+    const body=words(74,next,width,124,'请观察右侧的画面。','body','muted');
+    const page={elements:[title,body]},saved=structuredClone(page);
+    const draft=composePage(page,style);
+    const [fixed,untouched]=draft.page.elements;
+    const run=fixed.paragraphs[0].runs[0];
+    const size=run.sizePt??style.text[run.style].sizePt;
+    assert(size<=limit && size>=limit-1,value+' stays on one line with font fallback at '+size+' pt');
+    assert.equal(fixed.paragraphs.length,1);
+    assert.equal(text(fixed),value);
+    assert.deepEqual(untouched,body);
+    assert.deepEqual(page,saved);
+    assert.deepEqual(composePage(draft.page,style).changes,[]);
+    assert.equal(materializePage(draft.page,style,true).elements[0].paragraphs[0].runs[0].sizePt,size);
+    assert(draft.changes.some(c=>c.box===1 && c.action==='font-margin'));
+  }
+});
+test('portable title spacing leaves short labels and compound numeric callouts alone',()=>{
+  const compact=words(72,64,487,80,'下一班，追踪包裹','heading','white');
+  const metric=words(72,200,487,110,'550','number','accent1');
+  metric.paragraphs[0].runs.push({text:' 公里',style:'unit',color:'white'});
+  const original={elements:[compact,metric]};
+  const draft=composePage(original,style);
+  assert.deepEqual(draft.page,original);
+  assert.deepEqual(draft.changes,[]);
+});
+test('logistics labels remain intact when a narrow column wraps before the last character',()=>{
+  const message='晚上八点，包裹坐上传送带。 分拣机读出条码，决定它要去哪个装车口。 以下是虚构站点的演练数据。';
+  for(const width of [411,455,487,510]){
+    const result=projectLines(message,width,19);
+    assert.equal(result.replaceAll('\n',''),message);
+    for(const term of ['传送带','分拣机','装车口'])assert(result.includes(term),term+' at '+width);
+  }
 });
 test('authoring never drops wording or tears numbers apart to fit headings and dense text',()=>{
   const s='把 550 公里的示意高度和原文中的轨道高度放在一起比较。';
