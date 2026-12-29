@@ -1,6 +1,6 @@
 {
   "name": "llm-pptx",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "description": "从 Word 生成可编辑 PPT、连续动画、离线演示和视频",

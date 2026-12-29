@@ -47,12 +47,42 @@ async function check(name,width,height,touch) {
   const el=id=>p.locator('#'+id);
   const click=locator=>touch?locator.tap():locator.click();
   assert.equal(await p.locator('#pages button').count(),draft.pages.length);
-  await click(p.locator('#pages button').nth(index));
-  assert.equal(await el('label').textContent(),page.label);
   const movie=await el('film').evaluate(v=>v.hasAttribute('src'));
   if(movie)await el('film').waitFor({state:'visible'});
+  async function checkEntry(n,end=false){
+    const wanted=end?draft.durationMs:draft.pages[n].startMs;
+    assert.equal(Number(await el('progress').inputValue()),wanted);
+    assert.equal(await el('label').textContent(),draft.pages[n].label);
+    assert(await el('shot').isVisible(),'翻页暂停时应显示本页静态稿');
+    assert.equal(await el('shot').getAttribute('src')===await p.locator('#pages img').nth(n).getAttribute('src'),true);
+    await el('shot').evaluate(e=>e.decode());
+    await el('shot').scrollIntoViewIfNeeded();
+    assert(await el('shot').evaluate(e=>{
+      const b=e.getBoundingClientRect();
+      return document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)===e;
+    }),'预览不应被黑场或上页的最后一帧遮挡');
+    if(!movie)return;
+    await p.waitForFunction(()=>!document.querySelector('#film').seeking);
+    const clock=await el('film').evaluate(v=>v.currentTime*1000);
+    assert(Math.abs(clock-wanted)<45,'预览不能移动真实排练时间');
+    assert.equal(await el('frameNote').textContent(),end?'片尾预览':'页首预览');
+    assert(await el('frameNote').isVisible());
+  }
+  await checkEntry(0);
+  await click(p.locator('#pages button').nth(index));
+  await checkEntry(index);
+  if(index>0){
+    await click(el('back'));await checkEntry(index-1);
+    await click(el('next'));await checkEntry(index);
+  }
+  if(movie){
+    await el('progress').evaluate(e=>e.dispatchEvent(new Event('input')));
+    assert(await el('shot').isHidden() && await el('film').isVisible(),'手动拖动时必须显示影片原帧');
+    await click(p.locator('#lines .jump').first());
+    await checkEntry(index);
+  }
   const markers=p.locator('#marks button'),n=await markers.count();
-  const info={name,width,height,touch,movie,markers:n,snapped:false};
+  const info={name,width,height,touch,movie,markers:n,snapped:false,entryChecked:true};
   const inputs=p.locator('#lines input');
   for(let i=0;i<n;i++){
     await click(markers.nth(i));
@@ -85,11 +115,14 @@ async function check(name,width,height,touch) {
   assert(await p.evaluate(()=>document.documentElement.scrollWidth)<=width+1,'排练页水平溢出');
   if(movie){
     await click(el('view'));assert(await el('shot').isVisible() && await el('film').isHidden());
-    await click(el('view'));assert(await el('film').isVisible() && await el('shot').isHidden());
+    await click(el('view'));assert(await el('film').isVisible());
+    if(Number(await el('progress').inputValue())===page.startMs)await checkEntry(index);
+    else assert(await el('shot').isHidden());
   }
   await click(p.locator('#lines .jump').first());
   await click(el('play'));
   await p.waitForFunction(start=>Number(document.querySelector('#progress').value)>start+400,page.startMs);
+  if(movie)assert(await el('shot').isHidden() && await el('film').isVisible() && await el('frameNote').isHidden());
   await click(el('play'));
   assert.equal(await el('play').textContent(),'开始排练');
   if(movie)assert(await el('film').evaluate(v=>v.paused && Math.abs(v.currentTime*1000-Number(document.querySelector('#progress').value))<250));
@@ -108,6 +141,7 @@ async function check(name,width,height,touch) {
     await el('progress').evaluate(e=>{e.value=Number(e.max)-650;e.dispatchEvent(new Event('input'))});
     await click(el('play'));
     await p.waitForFunction(()=>document.querySelector('#play').textContent==='重新排练');
+    await checkEntry(draft.pages.length-1,true);
     await click(el('play'));
     await p.waitForFunction(()=>Number(document.querySelector('#progress').value)<3000);
     await click(el('play'));

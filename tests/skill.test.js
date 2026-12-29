@@ -31,7 +31,8 @@ test('skill package is reproducible, has a pinned offline workflow and excludes 
   assert.match(await read('agents/openai.yaml'),/\$llm-pptx/);
   assert(!/Gorden|\/Users\//u.test(await read('THIRD_PARTY_NOTICES.md')));
   for(const entry of skillFiles)assert(archive.file('llm-pptx/'+entry),entry);
-  assert((await read('src/story/rehearsal.html')).includes('导出 SRT'));
+  const editor=await read('src/story/rehearsal.html');
+  for(const text of ['导出 SRT','页首预览','片尾预览'])assert(editor.includes(text),text);
   assert((await read('src/story/showcase.html')).includes('搜索标题或字幕'));
   assert((await read('scripts/word-story.mjs')).includes('showcaseWorkflow'));
   for(const example of ['coffee','mechanics']){

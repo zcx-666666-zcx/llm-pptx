@@ -1,6 +1,6 @@
 # llm-pptx · 从 Word 到动态演示
 
-[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.0/llm-pptx-0.4.0-skill.zip)　·　[看 36 秒样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-preview.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
+[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-skill.zip)　·　[看一分钟横屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-preview.mp4)　·　[看竖屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-portrait.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
 
 给一份 Word，先得到可以自己改字、换图的 PowerPoint。定稿后，让动画解释画面里的变化。讲齿轮时，观察小轮转一圈，大轮转了多少。讲星链时，跟着一张海上拍的照片，看信号如何从一颗卫星交给下一颗。
 
@@ -13,6 +13,8 @@
 ![五部影片的离线放映厅，可按标题或字幕查找](docs/demo/showcase.jpg)
 
 **只想观看**，下载观众包，解压后在浏览器打开 `player-mobile.html`。想连续看完，按 A。手机上可以直接播放带字幕的 `preview-vertical.mp4`。观看无需安装创作工具。
+
+**想练讲**，下载[五套独立排练页](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-rehearsals.zip)，打开任一主题的 `rehearsal.html`。选页后立即显示该页的静态预览。按「开始排练」看连续动效，或拖动进度条检查转场。这个包修正了下表旧版排练页在暂停选页时显示黑场或上一页的问题，原有示例无需重新下载。
 
 **想改稿**，下载完整示例。打开 `static.pptx` 做修改，先另存一份。`rehearsal.html` 可以对着影片改字幕，`story.pptx` 用于现场放映。另附 Word、原生动画版、两种清晰度的离线网页和视频、匹配的场景及图像出处。
 
@@ -44,7 +46,7 @@ npm run story -- showcase "第一讲/audience.zip" "第二讲/audience.zip" --ti
 
 使用 [Node.js](https://nodejs.org/) 22.16 或更新版本。制作可编辑稿需要 [GenOffice 及其 CLI](https://github.com/genspark-ai/genoffice/releases)。要导出动态媒体，另装含 libx264 的 [FFmpeg 与 ffprobe](https://ffmpeg.org/download.html)。只提取文稿、校对分镜时，安装 Node.js 和项目依赖即可。
 
-**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.0/llm-pptx-0.4.0-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
+**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
 
 **作为命令行工具使用**　解压到任意工作目录，或克隆仓库。进入含 `package.json` 的目录，运行下面的命令。Windows PowerShell 如限制脚本运行，使用 `npm.cmd` 代替 `npm`。
 
@@ -100,6 +102,6 @@ npm run story -- animate "微调后.pptx" --scenes "交付/本次目录/scenes" 
 
 ## 参与与许可
 
-[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.4.0)
+[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.4.1)
 
 原创部分采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。第 2 条排除 Anthropic 及条款定义的相关主体，第 2(c) 条说明独立用户为自身目的选择工具的范围。该限制与 [OSI 开源定义第 5 条](https://opensource.org/osd)不相符，本项目按**源码公开（source-available）**分发。第三方库、模板与图片遵循[各自的许可和署名](THIRD_PARTY_NOTICES.md)。

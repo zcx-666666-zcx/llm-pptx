@@ -1,6 +1,6 @@
 # llm-pptx
 
-[中文说明](README.md) · [Download the skill](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.0/llm-pptx-0.4.0-skill.zip) · [Watch the 36-second reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-preview.mp4) · [Release files and checksums](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.4.0)
+[中文说明](README.md) · [Download the skill](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-skill.zip) · [One-minute reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-preview.mp4) · [Portrait reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-portrait.mp4) · [Release files and checksums](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.4.1)
 
 Start with a Word document. Review an editable slide deck and save your changes. Then animate a signal as it moves between satellites, turn the small gear by hand, or point to the exact order count behind a change in a graph.
 
@@ -11,6 +11,8 @@ Start with a Word document. Review an editable slide deck and save your changes.
 **[Download the five-film showcase · 69 MiB](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.0/llm-pptx-0.4.0-showcase.zip)**. Extract the entire ZIP and open `index.html` to watch all 35 slides in 4 minutes 51 seconds. Search for `滤纸` to jump to the pour-over cutaway. Open the interactive player on the same slide. The Chinese demos include subtitles and silent portrait videos.
 
 ![Offline showcase with five presentations and subtitle search](docs/demo/showcase.jpg)
+
+[Download the updated rehearsal editors](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.1/llm-pptx-0.4.1-rehearsals.zip) for all five examples. Open a topic’s `rehearsal.html` to rehearse offline. The editors in the original archives below can show black or the previous slide at a cut. The updated pages show the chosen slide while paused. Drag the timeline to inspect the actual transition frame. Video, timing and source decks are unchanged.
 
 To watch, unzip an audience package and open `player-mobile.html` locally. To edit, download a full example. It includes the Word document, static deck, two animated PPTX versions, a rehearsal editor, HTML players, videos, subtitles, credits and matching scene files. The examples, captions, controls and CLI messages are in Chinese.
 

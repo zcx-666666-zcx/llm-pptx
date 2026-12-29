@@ -26,7 +26,10 @@ small,#stamp{color:var(--muted);font-size:13px}
 main{display:grid;grid-template-columns:minmax(0,1.24fr) minmax(345px,1fr);gap:clamp(22px,4vw,70px);padding:30px 0}
 aside{min-width:0}
 figure{margin:0;background:#071822;color:#fbfaf1;border-radius:7px;overflow:hidden}
-figure img,figure video{width:100%;aspect-ratio:16/9;object-fit:contain;display:block}
+.screen{display:grid;grid-template-columns:minmax(0,1fr)}
+.screen img,.screen video{grid-area:1/1;width:100%;min-width:0;aspect-ratio:16/9;object-fit:contain;display:block}
+#shot{z-index:1;background:#071822}
+#frameNote{color:var(--brand);margin-left:.8em;white-space:nowrap}
 [hidden]{display:none!important}
 #view{background:transparent;color:#b6dedd;border:1px solid #6e989d;padding:4px 9px;font-size:13px;min-height:34px}
 .caption{display:flex;align-items:center;gap:12px;padding:0 14px 0 0}
@@ -89,14 +92,14 @@ nav button{flex-basis:113px}
 <div class="actions"><button id="srt">导出 SRT</button><button id="vtt">导出 VTT</button><button class="primary" id="save">保存讲稿</button></div></header>
 <main>
 <aside>
-<figure><img id="shot" alt=""><video id="film" playsinline muted preload="auto" aria-label="本次合成的横屏影片" hidden></video>
+<figure><div class="screen"><img id="shot" alt=""><video id="film" playsinline muted preload="auto" aria-label="本次合成的横屏影片" hidden></video></div>
 <figcaption class="caption"><div id="live"></div><button id="view" hidden>看静态稿</button></figcaption></figure>
 <div class="bar"><button id="back">上一页</button><button class="primary" id="play">开始排练</button><button id="next">下一页</button><output id="time"></output></div>
 <input type="range" id="progress" min="0" value="0" step="1" aria-label="整场排练时间">
 <div id="moments" class="moments" hidden><h3>本页动作　选一个时刻查看，再用「取此刻」调整句子</h3><div id="marks"></div></div>
 <nav id="pages" aria-label="选择排练页"></nav>
 </aside>
-<section><div id="stamp"></div><h2 id="label"></h2>
+<section><div><span id="stamp"></span><small id="frameNote" hidden></small></div><h2 id="label"></h2>
 <div id="lines"></div>
 <div class="bar"><button id="add">在当前时间加一句</button><button id="undo">撤销</button></div>
 <div id="status" role="status"></div>
@@ -117,7 +120,7 @@ el('payload').remove();
 const pages=timeline.pages, history=[];
 let pos=0, pageIndex=-1, running=false, start=0, raf, active=-1;
 const film=el('film');
-let moving=false;
+let moving=false,poster=true;
 const timeLabel=t=>new Date(t).toISOString().slice(14,22);
 const indexOf=t=>pages.reduce((n,p,i)=>p.startMs<=t?i:n,0);
 const weight=t=>Array.from(t).reduce((n,c)=>n+(/[\x00-\x7F]/.test(c)?.56:1),0);
@@ -140,18 +143,30 @@ function pause(){
   running=false;
   film.pause();
   cancelAnimationFrame(raf);
+  if(pos===timeline.durationMs)displayFrame(true);
   el('play').textContent=pos>=timeline.durationMs?'重新排练':'开始排练';
 }
-function seek(t){
+// At a cut the MP4 still shows black or the previous shot. Keep the clock
+// exact for cue editing and use the saved slide as a paused preview only.
+function displayFrame(usePoster){
+  poster=usePoster;
+  const cover=moving&&poster;
+  el('shot').hidden=moving&&!cover;
+  film.setAttribute('aria-hidden',String(!moving||cover));
+  el('frameNote').hidden=!cover;
+  if(cover)el('frameNote').textContent=pos===timeline.durationMs?'片尾预览':'页首预览';
+}
+function seek(t,exact=false){
   pos=Math.max(0,Math.min(timeline.durationMs,t));pause();syncFilm();refresh();
+  displayFrame(!exact&&(pos===pages[pageIndex].startMs||pos===timeline.durationMs));
 }
 function syncFilm(){
   if(moving)film.currentTime=Math.min((timeline.durationMs-1)/1000,Math.ceil(pos*24/1000)/24+.0001);
 }
 function view(show){
-  pause();moving=show;film.hidden=!show;el('shot').hidden=show;
+  pause();moving=show;film.hidden=!show;displayFrame(poster);
   el('view').textContent=show?'看静态稿':'看动效';
-  el('mode').textContent=show?'正在对照本次横屏影片。':'正在对照静态画面。';
+  el('mode').textContent=show?'选页时预览本页静态稿。播放或拖动进度条可查看实际转场。':'正在对照静态画面。';
   syncFilm();
 }
 function still(){
@@ -284,10 +299,11 @@ function toggle(){
   if(running){pause();return;}
   const issue=verify();if(issue){say(issue,true);return;}
   if(pos===timeline.durationMs)seek(0);
+  displayFrame(false);
   if(moving)film.play().catch(()=>{if(moving && running)still()});
   running=true;start=performance.now()-pos;el('play').textContent='暂停排练';tick();
 }
-el('progress').max=timeline.durationMs;el('progress').oninput=e=>seek(Number(e.target.value));
+el('progress').max=timeline.durationMs;el('progress').oninput=e=>seek(Number(e.target.value),true);
 el('back').onclick=()=>{if(pageIndex>0)seek(pages[pageIndex-1].startMs)};
 el('next').onclick=()=>{if(pageIndex+1<pages.length)seek(pages[pageIndex+1].startMs)};
 el('play').onclick=toggle;
