@@ -130,8 +130,16 @@ export function readableSlide(page,label,size,table) {
   return Array.from(lines).join('\n\n').slice(0,2400);
 }
 
-export async function playerTemplate(with3d,withGlobe=false,withDrive=false,withExperiment=false) {
-  const base=await readFile(new URL('./player.html',import.meta.url),'utf8');
+export async function playerTemplate(with3d,withGlobe=false,withDrive=false,withExperiment=false,{chapterLinks=false}={}) {
+  let base=await readFile(new URL('./player.html',import.meta.url),'utf8');
+  if(chapterLinks){
+    const entry=/^go\(0\);$/m;
+    if(!entry.test(base))throw Error('播放器模板缺少起始页');
+    // The fragment selects the ordinal among visible pages, even when the
+    // original deck had hidden slides. Nothing else is read from the URL.
+    base=base.replace(entry,()=>String.raw`const first = Number(/^#slide=([1-9]\d?)$/.exec(location.hash)?.[1]);
+go(first<=slides.length ? first-1 : 0);`);
+  }
   const license=await readFile(new URL('../../LICENSE',import.meta.url),'utf8');
   if(license.includes('-->')) throw Error('许可文本不能直接放入 HTML 注释');
   const viewCode=[...(with3d?[sorterFaces,createViewport]:[]),...(withGlobe?[orbitProjector,createGlobe]:[]),

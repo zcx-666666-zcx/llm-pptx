@@ -1,12 +1,16 @@
 # llm-pptx · 从 Word 到动态演示
 
-[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-skill.zip)　·　[看 36 秒样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-preview.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
+[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.0/llm-pptx-0.4.0-skill.zip)　·　[看 36 秒样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-preview.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
 
 给一份 Word，先得到可以自己改字、换图的 PowerPoint。定稿后，让动画解释画面里的变化。讲齿轮时，观察小轮转一圈，大轮转了多少。讲星链时，跟着一张海上拍的照片，看信号如何从一颗卫星交给下一颗。
 
 ![机械传动示例，依次演示外啮合齿轮、开口带传动、齿轮齿条和曲柄滑块，取自导出影片](docs/demo/mechanics.gif)
 
 ## 先试一份成品
+
+**[下载五套离线演示合集 · 约 69 MiB](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.0/llm-pptx-0.4.0-showcase.zip)**。全部解压后打开 `index.html`，点「从头连播」可在 4 分 51 秒内看完 35 页。搜「滤纸」直达手冲咖啡的剖面，搜「大轮」再点「互动演示」可从对应页开始操作。切换横竖屏时保留进度。
+
+![五部影片的离线放映厅，可按标题或字幕查找](docs/demo/showcase.jpg)
 
 **只想观看**，下载观众包，解压后在浏览器打开 `player-mobile.html`。想连续看完，按 A。手机上可以直接播放带字幕的 `preview-vertical.mp4`。观看无需安装创作工具。
 
@@ -17,16 +21,30 @@
 | 海上的照片如何传回岸上 · 12 页 · 101 秒 | 星链第 6 页按 C 观察波束交接，第 9 页点“试算”改变路径长度 | [观看](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-starlink-audience.zip) | [下载](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-starlink.zip) |
 | 转一圈，能做什么？ · 6 页 · 52 秒 | 第 2 页按 3，拖动小齿轮。第 5 页让连杆推拉滑块，观察两端换向 | [观看](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-mechanics-audience.zip) | [下载](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-mechanics.zip) |
 | 一只包裹的夜班 · 7 页 · 57 秒 | 旋转分拣机。第 3 至 6 页点“对比”，从原表选两行算差值 | [观看](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-dispatch-audience.zip) | [下载](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-dispatch.zip) |
+| 开店前的第一杯 · 5 页 · 37 秒 | 看第 4 页的剖面，追踪水穿过咖啡粉再滴入壶里的过程 | [观看](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.0/llm-pptx-0.4.0-coffee-audience.zip) | [下载](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.0/llm-pptx-0.4.0-coffee.zip) |
+| 阳光的去向 · 5 页 · 44 秒 | 第 2 页按 C 逐步看水循环。第 5 页观察灯泡何时亮起 | [观看](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.0/llm-pptx-0.4.0-energy-audience.zip) | [下载](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.0/llm-pptx-0.4.0-energy.zip) |
 
 ![竖屏影片截图，分别展示轨道高度、齿轮转角和表格高亮](docs/demo/mobile.jpg)
 
 [星链竖屏视频](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-starlink-vertical.mp4) · [图片与事实来源](docs/demo/starlink-credits.md) · 其他可离线制作的题材有 [水循环和电路](examples/energy/energy.md)、[咖啡店的清晨](examples/coffee/coffee.md)。物流数据为模拟值。星链的距离、速度和机械构造按原理示意。视频由程序合成，无音轨。
 
+星链、机械和物流沿用 0.3.1 的完整示例与观众包。咖啡与自然科学使用 0.4.0 的竖屏取景。以上五份观众包可直接组合。
+
+## 用自己的课件制作放映厅
+
+先为各份演示生成 `audience.zip`，核对画面、字幕和署名。按希望播放的顺序指定文件即可。
+
+```bash
+npm run story -- showcase "第一讲/audience.zip" "第二讲/audience.zip" --title "原理课" --output "交付"
+```
+
+打开新目录里的 `offline/index.html` 查看。给观众发送 `showcase.zip`，完整解压后即可使用。支持 1 至 12 份可信的项目观众包，每份最多 256 MiB，合集文件总量上限 1.9 GB。详见[离线放映厅说明](docs/word-story.md)。
+
 ## 制作第一份演示
 
 使用 [Node.js](https://nodejs.org/) 22.16 或更新版本。制作可编辑稿需要 [GenOffice 及其 CLI](https://github.com/genspark-ai/genoffice/releases)。要导出动态媒体，另装含 libx264 的 [FFmpeg 与 ffprobe](https://ffmpeg.org/download.html)。只提取文稿、校对分镜时，安装 Node.js 和项目依赖即可。
 
-**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.3.1/llm-pptx-0.3.1-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
+**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.4.0/llm-pptx-0.4.0-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
 
 **作为命令行工具使用**　解压到任意工作目录，或克隆仓库。进入含 `package.json` 的目录，运行下面的命令。Windows PowerShell 如限制脚本运行，使用 `npm.cmd` 代替 `npm`。
 
@@ -82,6 +100,6 @@ npm run story -- animate "微调后.pptx" --scenes "交付/本次目录/scenes" 
 
 ## 参与与许可
 
-[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.3.1)
+[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.4.0)
 
 原创部分采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。第 2 条排除 Anthropic 及条款定义的相关主体，第 2(c) 条说明独立用户为自身目的选择工具的范围。该限制与 [OSI 开源定义第 5 条](https://opensource.org/osd)不相符，本项目按**源码公开（source-available）**分发。第三方库、模板与图片遵循[各自的许可和署名](THIRD_PARTY_NOTICES.md)。

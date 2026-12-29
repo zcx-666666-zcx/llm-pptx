@@ -1,5 +1,5 @@
 import {createCanvas,loadImage} from '@napi-rs/canvas';
-import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,lstat} from 'node:fs/promises';
 import path from 'node:path';
 import {canvasFont} from './composition.js';
 import {keepTogether,projectLines} from './layout.js';
@@ -7,7 +7,7 @@ import {joinSegments} from './preview.js';
 import {readClip,probeVideo} from './video.js';
 import {sha256} from './document.js';
 import {two,writeJSON} from './run.js';
-import {activeLabel,mobileLabels,plotOrRoute,pictureDetail} from './reflow.js';
+import {activeLabel,editorialWindow,mobileLabels,plotOrRoute,pictureDetail} from './reflow.js';
 
 const width=720,height=1280;
 const gold='#F6BD6D',ivory='#F4FAF6',aqua='#9CDAD7';
@@ -62,9 +62,9 @@ export function fitPortraitText(ctx,text,{maxSize=50,maxLines=3,available=612,bo
 
 // Only use known viewing windows in the original clean animation. Extra
 // pictures, tables or a hand-drawn overlay need the full composite instead.
-export function portraitWindow(match,page,workshop=false,size) {
+export function portraitWindow(match,page,workshop=false,size,recipe) {
   const full={mode:'whole-slide',box:[0,0,1280,720],top:354,display:406};
-  const special=plotOrRoute(match,page,size) || pictureDetail(match,page,size);
+  const special=plotOrRoute(match,page,size) || pictureDetail(match,page,size) || editorialWindow(match,page,size,recipe);
   if(special)return special;
   if (page.objects.some(o=>o.id!==match.target && (!['sp','text'].includes(o.type)||!o.text?.trim())))return full;
   const {drive,scene}=match.record;
@@ -95,13 +95,17 @@ export function typesetPortrait(page,index,total,window,cueIndex,active=-1,matte
   const c=createCanvas(width,height),ctx=c.getContext('2d');
   const {top,display}=window;
   const base=ctx.createLinearGradient(0,0,width,height);
-  base.addColorStop(0,'#031119');base.addColorStop(.5,'#0B2830');base.addColorStop(1,'#031117');
+  const warm=window.warm;
+  base.addColorStop(0,warm?'#24150E':'#031119');
+  base.addColorStop(.5,warm?'#442B1C':'#0B2830');
+  base.addColorStop(1,warm?'#1B100C':'#031117');
   ctx.fillStyle=base;ctx.fillRect(0,0,width,height);
   ctx.clearRect(0,top,width,display);
   if(!['whole-slide','plot','count'].includes(window.mode)){
     for (const [y,sign] of [[top,1],[top+display,-1]]) {
       const gradient=ctx.createLinearGradient(0,y,0,y+80*sign);
-      gradient.addColorStop(0,sign>0?'#04161D':'#071C23');gradient.addColorStop(1,'#05182000');
+      gradient.addColorStop(0,warm?'#2A190F':sign>0?'#04161D':'#071C23');
+      gradient.addColorStop(1,warm?'#321F1100':'#05182000');
       ctx.fillStyle=gradient;ctx.fillRect(0,y,width,80*sign);
     }
   }
@@ -110,10 +114,10 @@ export function typesetPortrait(page,index,total,window,cueIndex,active=-1,matte
     ctx.fillStyle=color;ctx.fillText(s,x,y);
   };
   font(ctx,'01',24,true);text(two(index+1),50,66,gold);
-  font(ctx,'01',22,false);text('/ '+two(total),91,66,'#BDCFD1');
+  font(ctx,'01',22,false);text('/ '+two(total),91,66,warm?'#E6C9AB':'#BDCFD1');
   const bar=ctx.createLinearGradient(176,0,666,0);
   bar.addColorStop(0,'#F4B35B');bar.addColorStop(1,'#FFE9BF');
-  ctx.fillStyle='#355059';ctx.fillRect(175,64,491,3);
+  ctx.fillStyle=warm?'#674631':'#355059';ctx.fillRect(175,64,491,3);
   ctx.fillStyle=bar;ctx.fillRect(175,63,491*(index+1)/total,5);
   const cap=window.mode==='whole-slide';
   const title=fitPortraitText(ctx,page.label,{maxSize:cap?60:50,maxLines:cap?3:2,bold:true});
@@ -138,13 +142,13 @@ export function typesetPortrait(page,index,total,window,cueIndex,active=-1,matte
   }
   if(active!==-1)mobileLabels(ctx,window,active);
   const cue=page.cues[cueIndex], {lines,size}=fitPortraitText(ctx,cue.text,{maxSize:46,maxLines:4});
-  const origin=cap?862:951;
+  const origin=cap?862:window.mode==='photograph'?Math.max(951,top+display+36):951;
   for(let j=0;j<page.cues.length;j++){
-    ctx.fillStyle=j<=cueIndex?gold:'#37555D';
+    ctx.fillStyle=j<=cueIndex?gold:warm?'#74513B':'#37555D';
     ctx.fillRect(52+j*37,origin-18,28,4);
   }
   const distance=Math.min(1.36,235/(size*lines.length));
-  for(const [i,row]of lines.entries())text(row,49,origin+43+i*size*distance,cueIndex===page.cues.length-1&&cueIndex>0?aqua:ivory);
+  for(const [i,row]of lines.entries())text(row,49,origin+43+i*size*distance,cueIndex===page.cues.length-1&&cueIndex>0?(warm?'#FFD59B':aqua):ivory);
   return c;
 }
 
@@ -184,9 +188,19 @@ export async function makePortrait(run,dir,deck,preview,timeline) {
   const base=path.join(run.dir,'portrait');
   await mkdir(base);
   const segments=[],workshop=deck.matches.some(m=>m.record?.drive);
+  // Older clip libraries may lack a recipe. Their established framing
+  // remains available without the optional photo and science layouts.
+  const fileName=path.join(dir,'recipe.json');
+  let recipe;
+  try{
+    const info=await lstat(fileName);
+    if(info.isFile()&&info.size<=2*1024*1024)recipe=JSON.parse(await readFile(fileName,'utf8'));
+  }catch(e){
+    if(e.code!=='ENOENT'&&!(e instanceof SyntaxError))throw e;
+  }
   for(const [i,p]of timeline.pages.entries()){
     const m=deck.matches[p.page-1],page=deck.plan.slides[p.page-1];
-    let window=portraitWindow(m,page,workshop,deck.plan.size);
+    let window=portraitWindow(m,page,workshop,deck.plan.size,recipe);
     const segment=preview.segments[i];
     if(window.mode!=='whole-slide'){
       try {

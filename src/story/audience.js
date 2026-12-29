@@ -15,7 +15,11 @@ export async function audienceCredits(file){
   const info=await lstat(file);
   if(!info.isFile()||info.size<1||info.size>512*1024||!/\.(txt|md)$/iu.test(file))
     throw Error('请指定已复核的 512 KiB 以内的 .txt 或 .md 署名文件');
-  const text=new TextDecoder('utf-8',{fatal:true}).decode(await readFile(file));
+  return creditText(await readFile(file));
+}
+
+export function creditText(bytes){
+  const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
   if(!text.trim()||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]|file:\/\/|(?:\/Users\/|\/home\/|[A-Za-z]:[\\/]Users[\\/])/iu.test(text))
     throw Error('署名文件为空或含本机路径等不适合随包分发的内容');
   return text;

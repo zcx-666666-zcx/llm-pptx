@@ -12,6 +12,7 @@ import {composePage,contrastChoice,textBounds} from '../src/story/composition.js
 import {exploration,difference,signalEstimate} from '../src/story/explore.js';
 import {captionDraft,phrases,rehearsal,saveCaptions,validateCaptions,subtitleFile,loadCaptions} from '../src/story/captions.js';
 import {portraitWindow,fitPortraitText,typesetPortrait} from '../src/story/portrait.js';
+import {editorialWindow} from '../src/story/reflow.js';
 import {inlineData} from '../src/story/player.js';
 import {comparisonLayout,comparisonSeries} from '../src/story/comparison.js';
 import {routeLabels,activeLabel} from '../src/story/reflow.js';
@@ -329,6 +330,41 @@ test('automatic cues prefer a spoken pause, omit duplicate diagram labels and ke
   assert(!cues.some(c=>c.text==='码头'));
   assert(cues.some(c=>c.text==='约 3.7 毫秒'));
 });
+test('portrait framing follows verified text, source page and photo side, never a pasted annotation',()=>{
+ const size={width:1280,height:720};
+ const bg={type:'pic',id:'3',bounds:{x:0,y:0,w:1280,h:720}};
+ const note=(id,text,x,y)=>({id,type:'sp',text,bounds:{x,y,w:480,h:73}});
+ for(const variant of ['water','solar','wind','circuit','brew','right','left','plate','cover','closing']){
+  const record={page:4,scene:'word-'+variant,phase:.24,duration:8};
+  const match={target:'3',record};
+  const x=variant==='right'?654:72;
+  const page={objects:[bg,note('4','Keep\ntogether',x,155),note('5','Another line',x+2,295)]};
+  if(variant==='plate')page.objects.push({type:'pic',id:'6',bounds:{x:598,y:0,w:682,h:720}});
+  const photo=['right','left','plate','cover','closing'].includes(variant);
+  const entry={id:4,variant,scene:record.scene,phase:.24,duration:8,title:'Keep together',body:'Another line',theme:photo?'warm':undefined};
+  const recipe={version:1,pages:[entry],art:{4:'a'.repeat(64)+'.bin'}};
+  const view=editorialWindow(match,page,size,recipe);
+  assert.equal(view.mode,photo?'photograph':'principle',variant);
+  assert.equal(Boolean(view.warm),photo||variant==='brew');
+  assert.equal(Boolean(view.composite),variant==='plate');
+  const [a,b,w,h]=view.box;
+  assert.equal(a===0,variant==='right');
+  assert(a+w<=1280 && b+h<=720 && view.display>=600 && view.top>=192 && view.top+view.display<=966);
+  assert.equal(editorialWindow(match,page,size,{}),undefined);
+  assert.equal(editorialWindow(match,page,size,{...recipe,pages:[{...entry,id:1}]}),undefined);
+  for(const extra of [note('7','Source',100,612),{id:'8',type:'pic'},{id:'9',type:'graphicFrame'}])
+   assert.equal(editorialWindow(match,{objects:[...page.objects,extra]},size,recipe),undefined);
+  const edit=structuredClone(page);
+  edit.objects[2].text='Corrections';
+  assert.equal(editorialWindow(match,edit,size,recipe),undefined);
+  if(photo)assert.equal(editorialWindow(match,page,size,{...recipe,art:{}}),undefined);
+  if(variant==='plate'){
+   page.objects.at(-1).bounds.x=570;
+   assert.equal(editorialWindow(match,page,size,recipe),undefined);
+  }
+ }
+});
+
 test('short cues keep quantities, while portrait crops keep the apparatus and full slides preserve tables and pictures',()=>{
   const text='如果将这次飞行中的轨道高度调整到 550 公里，就能继续比较相同条件下的传播时间。';
   assert(phrases(text,20).some(t=>t.includes('550 公里')));

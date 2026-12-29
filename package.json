@@ -1,6 +1,6 @@
 {
   "name": "llm-pptx",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "从 Word 生成可编辑 PPT、连续动画、离线演示和视频",
@@ -24,7 +24,8 @@
     "test:story": "node --test tests/story.test.js tests/scene-direction.test.js tests/portable-story.test.js tests/business-scenes.test.js tests/quality.test.js tests/review-story.test.js tests/player.test.js tests/skill.test.js tests/tables-story.test.js tests/artwork-story.test.js tests/mechanics-story.test.js tests/studio-story.test.js",
     "skill:pack": "node scripts/pack-skill.mjs",
     "proof:player": "node scripts/proof-player.mjs",
-    "proof:rehearsal": "node scripts/proof-rehearsal.mjs"
+    "proof:rehearsal": "node scripts/proof-rehearsal.mjs",
+    "proof:showcase": "node scripts/proof-showcase.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "0.1.80",

@@ -11,6 +11,47 @@ function designBounds(o,size) {
 }
 const key=s=>s.normalize('NFKC').replace(/\s+/gu,'');
 
+// Reframe only the original single-illustration layouts. The record follows
+// the matched background after slide reordering. A recipe never supplies a
+// filename to open or coordinates to crop.
+export function editorialWindow(match,page,size,recipe) {
+  const r=match.record;
+  if(!size || !r || recipe?.version!==1 || !Array.isArray(recipe.pages))return;
+  const pages=recipe.pages.filter(p=>p?.id===r.page);
+  if(pages.length!==1)return;
+  const p=pages[0];
+  const photo=['cover','closing','left','right','plate'].includes(p.variant);
+  if(!photo && !['water','solar','wind','circuit','brew'].includes(p.variant))return;
+  if(r.scene!=='word-'+p.variant || r.scene!==p.scene || r.duration!==p.duration ||
+     !Number.isFinite(r.phase) || r.phase!==p.phase || typeof p.title!=='string' || typeof p.body!=='string')return;
+  if((photo && !/^[a-f0-9]{64}\.bin$/.test(recipe.art?.[p.id])) || p.theme==='workshop')return;
+  const others=page.objects.filter(o=>o.id!==match.target);
+  const native=p.variant==='plate',right=p.variant==='right';
+  if(others.length!==(native?3:2) || others.some(o=>!designBounds(o,size)))return;
+  const copy=others.filter(o=>['sp','text'].includes(o.type) && o.text?.trim());
+  if(copy.length!==2)return;
+  copy.sort((a,b)=>a.bounds.y-b.bounds.y);
+  const title=designBounds(copy[0],size),body=designBounds(copy[1],size);
+  if(key(copy[0].text)!==key(p.title)||key(copy[1].text)!==key(p.body)||
+     Math.abs(title.x-(right?654:72))>3||Math.abs(body.x-title.x-2)>3||
+     title.y+title.h>body.y+2||body.y+body.h>680)return;
+  if(native){
+    const pic=others.find(o=>o.type==='pic');
+    if(!pic)return;
+    const b=designBounds(pic,size);
+    if(Math.abs(b.x-598)>.1||b.y>.1||Math.abs(b.w-682)>.1||Math.abs(b.h-720)>.1||
+       [title,body].some(o=>o.x+o.w>596))return;
+  }
+  // Keep the complete native photo, or use the verified text-free film.
+  // The larger landscape in water and wind clips includes the leftmost
+  // evaporation path and the smaller turbines behind the main rotor.
+  const box=native?[598,0,682,720]:right?[0,0,744,720]:
+    ['water','wind','solar'].includes(p.variant)?[480,0,800,720]:[540,0,740,720];
+  const display=Math.round(360*box[3]/box[2])*2;
+  return {mode:photo?'photograph':'principle',box,top:Math.round((1152-display)/4)*2,display,
+    warm:p.theme==='warm'||p.variant==='brew',composite:native};
+}
+
 // Recover the labels by where the presenter left them, never by their
 // ordinal XML ids. Custom routes and offshore diagrams keep the full page.
 export function routeLabels(record,page,size) {
