@@ -31,7 +31,11 @@ test('skill package is reproducible, has a pinned offline workflow and excludes 
   assert.match(await read('agents/openai.yaml'),/\$llm-pptx/);
   assert(!/Gorden|\/Users\//u.test(await read('THIRD_PARTY_NOTICES.md')));
   for(const entry of skillFiles)assert(archive.file('llm-pptx/'+entry),entry);
+  assert(archive.file('llm-pptx/src/story/carry.js'));
+  assert(archive.file('llm-pptx/src/story/storage.js'));
+  assert.match(await read('SKILL.md'),/--carry-captions/);
   const editor=await read('src/story/rehearsal.html');
+  assert(editor.includes('沿用上次这组句子'));
   assert(editor.includes('location.hash'),'排练应从入口所选页开始');
   for(const text of ['导出 SRT','页首预览','片尾预览','静动对照'])assert(editor.includes(text),text);
   assert((await read('src/story/showcase.html')).includes('搜索标题或字幕'));
@@ -224,4 +228,49 @@ test('revision viewer escapes both sources, has a pinned script and uses only on
   const hash=createHash('sha256').update(script.replaceAll('\r\n','\n')).digest('base64');
   assert(html.includes("script-src 'sha256-"+hash+"'"));
   assert(!script.includes('.innerHTML'));
+});
+
+test('doctor checks the real output volume or its nearest parent without making folders or disclosing paths',async t=>{
+  const {readdir}=await import('node:fs/promises');
+  const base=await mkdtemp(path.join(tmpdir(),'slides-volume-'));
+  t.after(()=>rm(base,{recursive:true,force:true}));
+  const file=path.join(base,'已有文件');
+  await writeFile(file,'保留');
+  const {diagnose,describe}=await import('../src/doctor.js');
+  const exec=async(_exe,args)=>{
+    if(args.includes('capabilities'))return {stdout:JSON.stringify({status:'ok',detail:{}})};
+    return {stdout:'tool version 1.0 libx264 xfade palettegen'};
+  };
+  const report=await diagnose(exec,{output:path.join(base,'未创建','交付')});
+  assert(report.ready.preview);
+  const {output,temporary,workspace}=report.storage;
+  assert(output.ok&&!output.exists);
+  assert(temporary.ok&&workspace.ok);
+  assert(Number.isSafeInteger(output.availableBytes)||output.availableBytes===null);
+  assert.deepEqual(await readdir(base),['已有文件']);
+  assert(!JSON.stringify(report.storage).includes(base));
+  assert.match(describe(report),/输出目录.*上级目录/);
+  const invalid=await diagnose(exec,{output:file});
+  assert.equal(invalid.storage.output.ok,false);
+  assert.equal(invalid.storage.output.reason,'ENOTDIR');
+  assert.match(describe(invalid),/输出目录.*文件/);
+  assert.equal(await readFile(file,'utf8'),'保留');
+});
+test('volume reporting keeps zero, unknown and large drives separate and does not block a smaller job',async()=>{
+  const {freeBytes,spaceLabel,storageWarning}=await import('../src/story/storage.js');
+  for(const [blocks,bytes] of [[0n,0],[2n,8192],[2n**50n,null],[-2n,0]]){
+    const n=await freeBytes('selected',async file=>{
+      assert.equal(file,'selected');
+      return {bsize:4096n,bavail:blocks};
+    });
+    assert.equal(n,bytes);
+  }
+  const missing=await freeBytes('no-volume',async()=>{throw Error('unsupported')});
+  assert.equal(missing,null);
+  assert.match(spaceLabel(missing),/未知/);
+  assert.match(spaceLabel(0),/0 MiB/);
+  assert.match(spaceLabel(128*1024**3),/128\.0 GiB/);
+  assert.match(storageWarning(12*1024**2),/--output/);
+  assert.equal(storageWarning(32*1024**3),undefined);
+  assert.equal(storageWarning(null),undefined);
 });

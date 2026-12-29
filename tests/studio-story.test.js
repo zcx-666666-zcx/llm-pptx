@@ -477,3 +477,142 @@ test('short cues keep quantities, while portrait crops keep the apparatus and fu
   assert.equal(image.width,720);assert.equal(image.height,1280);
   assert.equal(image.getContext('2d').getImageData(360,520,1,1).data[3],0);
 });
+
+// Saving in WPS rewrites the package even when a page looks identical.
+// Previous speaker text is allowed back into the film only on a unique,
+// verified page. The author can separately review a renamed heading.
+function talkRevision(){
+  const deck=fixture();
+  deck.matches[0].record.sha256='1'.repeat(64);
+  deck.matches[2].record.sha256='3'.repeat(64);
+  const draft=captionDraft(deck).timeline;
+  const before={deck,timeline:draft,frames:['a'.repeat(64),null,'c'.repeat(64)]};
+  const after=structuredClone(before);
+  after.timeline.sourceSha256=after.deck.sourceSha256='e'.repeat(64);
+  before.timeline.pages[0].cues=[{atMs:0,text:'先看金色轨迹。'},{atMs:5750,text:'左侧接手。'}];
+  before.timeline.pages[1].cues=[{atMs:0,text:'原先的 12 个座位。'}];
+  return {before,after};
+}
+test('a WPS title edit keeps exact speaker timing elsewhere, offers the old page only in the local editor',async()=>{
+  const {carryCaptions}=await import('../src/story/carry.js');
+  const {before,after}=talkRevision();
+  after.deck.plan.slides[2].objects[0].text='今天怎样装货？';
+  after.frames[2]='d'.repeat(64);
+  after.timeline=captionDraft(after.deck).timeline;
+  const original=structuredClone(after);
+  const {timeline,review,alternatives}=carryCaptions(before,after);
+  assert.deepEqual(after,original);
+  assert.deepEqual(validateCaptions(timeline,after.timeline),timeline);
+  assert.equal(timeline.pages[1].label,'今天怎样装货？');
+  assert.deepEqual(timeline.pages[0].cues,before.timeline.pages[0].cues);
+  assert.deepEqual(timeline.pages[1].cues,after.timeline.pages[1].cues);
+  assert.deepEqual(alternatives,[null,{label:'开始装货',cues:before.timeline.pages[1].cues}]);
+  assert.equal(JSON.stringify({timeline,review}).includes('原先的 12 个座位'),false);
+  assert.deepEqual(review.counts,{kept:1,keptCues:2,drafted:1,moved:0,unmatchedBefore:0});
+  assert.deepEqual(review.pages.map(x=>[x.page,x.from,x.reason]),[[1,1,'same'],[3,3,'title']]);
+  timeline.pages[0].cues[0].text='后来新写的。';
+  assert.equal(before.timeline.pages[0].cues[0].text,'先看金色轨迹。');
+});
+test('new page numbers never replace background matching, and old absolute start times never survive a move',async()=>{
+  const {carryCaptions}=await import('../src/story/carry.js');
+  const {before,after}=talkRevision();
+  after.frames.reverse();
+  after.deck.plan.slides.reverse().forEach((p,i)=>p.number=i+1);
+  after.deck.matches.reverse().forEach((m,i)=>m.page=i+1);
+  after.timeline=captionDraft(after.deck).timeline;
+  const {timeline,review}=carryCaptions(before,after);
+  assert.deepEqual(timeline.pages.map(p=>p.startMs),[0,9000]);
+  assert.deepEqual(timeline.pages.map(p=>p.cues),before.timeline.pages.slice().reverse().map(p=>p.cues));
+  assert.deepEqual(review.pages.map(p=>[p.page,p.from]),[[1,3],[3,1]]);
+  assert.equal(review.counts.moved,2);
+  assert.equal(review.counts.kept,2);
+  assert.equal(JSON.stringify(timeline).includes('隐藏页'),false);
+});
+test('rehearsal rejects silent carry for new values, changed artwork, ambiguous images, moved cues and unsupported content',async()=>{
+  const {carryCaptions}=await import('../src/story/carry.js');
+  for (const edit of [
+    (a,b)=>b.frames[2]='7'.repeat(64),
+    (a,b)=>b.deck.plan.slides[2].objects[1].text='把新货物送到终点。',
+    (a,b)=>b.deck.plan.slides[2].steps[0].delay++,
+    (a,b)=>b.deck.matches[2].record.sha256='4'.repeat(64),
+    (a,b)=>b.deck.matches[2].record.phase=.4,
+    (a,b)=>b.deck.matches[2].record.renderer='changed',
+    (a,b)=>{a.deck.matches[2].record.clip={sha256:'a'.repeat(64)};b.deck.matches[2].record.clip={sha256:'b'.repeat(64)};},
+    (a,b)=>{b.deck.matches[2].record.duration=8;b.timeline=captionDraft(b.deck).timeline;},
+    (a,b)=>{b.deck.matches[2].table={rows:[['座位'],['14']]};},
+    (a,b)=>{a.deck.matches[0].record.sha256=a.deck.matches[2].record.sha256;},
+    (a,b)=>{b.deck.matches[0].record.sha256=b.deck.matches[2].record.sha256;},
+    (a,b)=>{const p=b.deck.plan.slides[2];p.objects[0].text='新标题';p.objects[2].text='第二处改动。';b.timeline=captionDraft(b.deck).timeline;}
+  ]){
+    const {before,after}=talkRevision();
+    edit(before,after);
+    const {timeline,review,alternatives}=carryCaptions(before,after);
+    assert.deepEqual(timeline.pages[1].cues,after.timeline.pages[1].cues,edit.toString());
+    assert.equal(alternatives[1],null,edit.toString());
+    assert.notEqual(review.pages[1].reason,'same');
+    assert(!JSON.stringify({timeline,review,alternatives}).includes('原先的 12 个座位'));
+  }
+});
+test('a first render can use static rehearsal cues but losing a verified movie forces a fresh review',async()=>{
+  const {carryCaptions}=await import('../src/story/carry.js');
+  const {before,after}=talkRevision();
+  const clip={sha256:'f'.repeat(64)};
+  after.deck.matches[0].record.clip=clip;
+  before.deck.matches[2].record.clip=clip;
+  const {timeline,review,alternatives}=carryCaptions(before,after);
+  assert.equal(review.pages[0].reason,'same');
+  assert.deepEqual(timeline.pages[0].cues,before.timeline.pages[0].cues);
+  assert.equal(review.pages[1].reason,'timing');
+  assert.deepEqual(timeline.pages[1].cues,after.timeline.pages[1].cues);
+  assert.equal(alternatives[1],null);
+});
+
+test('captions cannot migrate across an invalid binding, missing render or invalid timeline',async()=>{
+  const {carryCaptions}=await import('../src/story/carry.js');
+  for(const edit of [
+    a=>a.deck.matches[0].record.clip={sha256:'bad'},
+    a=>a.timeline.sourceSha256='b'.repeat(64),
+    a=>a.frames[0]=null,
+    a=>a.timeline.pages[0].cues[1].atMs=100,
+    a=>a.timeline.pages[0].label='假标题',
+    (a,b)=>b.timeline.pages.pop()
+  ]){
+    const {before,after}=talkRevision();
+    edit(before,after);
+    assert.throws(()=>carryCaptions(before,after),/讲稿|渲染|页序|首句|毫秒|标题|影片指纹/);
+  }
+});
+
+test('only the local rehearsal editor contains the old title option, never a hidden page or executable speaker text',()=>temps(async dir=>{
+  const {before,after}=talkRevision();
+  before.timeline.pages[1].cues[0].text='</script><img onerror="oops">';
+  after.deck.plan.slides[2].objects[0].text='新装货标题';
+  after.timeline=captionDraft(after.deck).timeline;
+  const {carryCaptions}=await import('../src/story/carry.js');
+  const {timeline,review,alternatives}=carryCaptions(before,after);
+  const thumb=path.join(dir,'thumb.png');
+  await writeFile(thumb,createCanvas(320,180).toBuffer('image/png'));
+  const html=await readFile(await rehearsal(dir,timeline,{counts:{error:0,warning:0},files:[thumb,null,thumb]},
+    {carry:{review,alternatives}}),'utf8');
+  const data=JSON.parse(html.match(/<script id="payload" type="application\/json">([\s\S]+?)<\/script>/)[1]);
+  assert.deepEqual(data.carry,{review,alternatives});
+  assert(!html.includes('<img onerror=')&&!html.includes('仅供演讲者使用')&&!html.includes(dir));
+  assert(!subtitleFile(timeline).includes('onerror'));
+  assert(!JSON.stringify(data.timeline).includes('onerror'));
+  const script=html.match(/<script id="editor">([\s\S]+?)<\/script>/)[1].replaceAll('\r\n','\n');
+  new Script(script);
+  assert(html.includes("script-src 'sha256-"+createHash('sha256').update(script).digest('base64')+"'"));
+}));
+
+test('a renamed page with identical wording and cue offsets has no redundant restore button',async()=>{
+  const {carryCaptions}=await import('../src/story/carry.js');
+  const {before,after}=talkRevision();
+  before.timeline.pages[1].cues=structuredClone(after.timeline.pages[1].cues);
+  after.deck.plan.slides[2].objects[0].text='今天怎样装货？';
+  after.timeline=captionDraft(after.deck).timeline;
+  const {timeline,review,alternatives}=carryCaptions(before,after);
+  assert.equal(review.pages[1].reason,'titleSame');
+  assert.equal(alternatives[1],null);
+  assert.equal(timeline.pages[1].label,'今天怎样装货？');
+  assert.equal(timeline.sourceSha256,after.deck.sourceSha256);
+});

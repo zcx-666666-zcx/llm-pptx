@@ -1,5 +1,12 @@
 # 版本记录
 
+## 0.8.0
+
+- 新增 `rehearse --carry-captions` 和 `animate --refresh --carry-captions`。旧静态稿、讲稿与新保存的文件逐页核对，保留未改变页面的字幕与时间，移位后重新计算开始时间。
+- 标题改过的页面可以停在同一帧比较两版字幕，按页沿用句子、撤销并导出。`caption-review.json` 记录每页的判断，不含旧句。双版排练页留给作者。
+- `doctor --output` 显示输出、临时和构建锁目录的可用空间。制作记录增加输出盘开始及结束时的读数。对剩余空间较少的磁盘给出提醒。
+- 发布[九秒卫星接力片段](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-handoff.mp4)、[星链放映包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-starlink.zip)和[配套排练包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-speaker.zip)。可从新旧稿练习到实际成片，详细步骤见[使用说明](docs/word-story.md#改稿后保留已经排好的讲稿)。
+
 ## 0.7.0
 
 - 新增 `inspect`。对照保存稿、场景库和可选的上一版静态稿，逐页列出标题、正文摘录和表格数值的变化。检查单是可离线打开的 HTML，另有 JSON 供程序读取。

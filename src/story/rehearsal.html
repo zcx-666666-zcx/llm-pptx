@@ -13,7 +13,7 @@ button{min-height:42px;background:none;cursor:pointer;padding:7px 13px;border-ra
 button:hover{border-color:var(--brand);color:var(--brand)}
 button:disabled{cursor:default;opacity:.42}
 :focus-visible{outline:3px solid #e69835;outline-offset:3px}
-header,main,footer{width:min(1480px,94vw);margin:auto}
+header,main,footer,#audit{width:min(1480px,94vw);margin:auto}
 header{display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid var(--hair);padding:24px 0}
 h1,h2,p{margin:0}
 h1{font-size:22px;font-weight:650;letter-spacing:.03em}
@@ -95,24 +95,66 @@ button{padding:6px 9px;font-size:14px}
 nav button{flex-basis:113px}
 }
 @media(max-width:368px){#time{width:100%;margin-top:4px}.actions{gap:4px}.actions button{font-size:13px}}
+#audit{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;padding:12px 0;border-bottom:1px solid var(--hair)}
+#audit b{font-size:13px;color:var(--brand);letter-spacing:.08em}
+#auditTotals{font-size:15px;font-weight:550;font-variant-numeric:tabular-nums}
+#toReview{color:var(--brand);font-size:14px;min-height:36px;padding:5px 12px;margin-left:auto}
+#reviewNote{margin:0 0 16px;padding:6px 0 6px 14px;border-left:3px solid #90b9ae;overflow-wrap:anywhere;font-size:14px;color:#315753}
+#reviewNote.changed{border-left-color:#c57529;color:#734417}
+#prior{padding:8px 0 0}
+#prior summary{margin:0;color:var(--brand);font-weight:600}
+#oldLabel{display:block;margin:12px 0 8px;color:var(--ink)}
+#oldLines p{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center;margin:6px 0;font-size:15px;line-height:1.5}
+#oldLines button{padding:2px 4px;min-height:32px;font:12px/20px var(--mono);color:var(--brand)}
+#oldLines button[aria-current=true]{background:#d7eae2;border-color:#98b9ad}
+#cueView{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 14px 13px;font-size:14px}
+#cueView button{color:#d6ebeb;font-size:14px;min-height:36px;padding:4px 12px;border-color:#6c989e}
+#cueView button[aria-pressed=true],#cueView button:hover{background:#c7e9e2;color:#14383b;border-color:transparent}
+#cueHint{color:#e8ebdf;font-size:13px;margin-left:4px}
+#cueView.previous #cueHint{color:#ffd59e}
+#cueView.previous button[aria-pressed=true]{background:#ffd59e}
+figure.previous #live{color:#ffdbad}
+#prior .bar{padding:9px 0 3px}
+#applyPrior{font-size:14px;border-color:var(--brand);color:var(--brand)}
+#applied{font-size:14px}
+nav .reviewPage span:before{content:'核对 ';color:#914f16;font-weight:650}
+@media(max-width:560px){
+  #audit{column-gap:10px}
+  #auditTotals{order:3;width:100%;font-size:14px}
+  #auditMissing{order:4}
+}
 </style>
 </head>
 <body>
 <header><div><h1>排练与字幕</h1><small>在本机编辑，关闭前请保存讲稿。</small></div>
 <div class="actions"><button id="srt">导出 SRT</button><button id="vtt">导出 VTT</button><button class="primary" id="save">保存讲稿</button></div></header>
+<div id="audit" hidden><b>两版讲稿</b><span id="auditTotals"></span><small id="auditMissing"></small><button id="toReview">核对改动</button></div>
 <main>
 <aside>
 <figure><div class="screen" id="screen"><img id="shot" alt=""><video id="film" playsinline muted preload="auto" aria-label="本次合成的横屏影片" hidden></video>
 <input id="divider" type="range" min="0" max="100" value="50" step="1" aria-label="静态稿与影片分界线" aria-describedby="splitNote" hidden><i id="seam" aria-hidden="true" hidden></i></div>
 <div id="views" role="group" aria-label="预览方式" hidden><button id="view" hidden>看静态稿</button><button id="compare" aria-pressed="false">静动对照</button>
 <span id="splitNote" hidden></span></div>
-<figcaption class="caption"><div id="live"></div></figcaption></figure>
+<figcaption class="caption"><div id="live"></div></figcaption>
+<div id="cueView" role="group" aria-label="预览两版字幕" hidden>
+<button id="currentText" aria-pressed="true">现稿字幕</button><button id="previousText" aria-pressed="false">上次字幕</button>
+<span id="cueHint">切换时保留播放位置</span></div>
+</figure>
 <div class="bar"><button id="back">上一页</button><button class="primary" id="play">开始排练</button><button id="next">下一页</button><output id="time"></output></div>
 <input type="range" id="progress" min="0" value="0" step="1" aria-label="整场排练时间">
 <div id="moments" class="moments" hidden><h3>本页动作　选一个时刻查看，再用「取此刻」调整句子</h3><div id="marks"></div></div>
 <nav id="pages" aria-label="选择排练页"></nav>
 </aside>
 <section><div><span id="stamp"></span><small id="frameNote" hidden></small></div><h2 id="label"></h2>
+<div id="reviewNote" hidden tabindex="-1">
+<p id="origin"></p>
+<details id="prior" hidden>
+<summary id="oldSummary"></summary>
+<strong id="oldLabel"></strong><div id="oldLines"></div>
+<small>确认仍适用后，可把本页的句子与起始时间一起换回。</small>
+<div class="bar"><button id="applyPrior">沿用上次这组句子</button><span id="applied" role="status"></span></div>
+</details>
+</div>
 <div id="lines"></div>
 <div class="bar"><button id="add">在当前时间加一句</button><button id="undo">撤销</button></div>
 <div id="status" role="status"></div>
@@ -128,7 +170,7 @@ nav button{flex-basis:113px}
 (()=>{
 /*@formatter*/
 const el=id=>document.getElementById(id);
-const {timeline,thumbs,checks,marks=[],video}=JSON.parse(el('payload').textContent);
+const {timeline,thumbs,checks,marks=[],video,carry}=JSON.parse(el('payload').textContent);
 el('payload').remove();
 const pages=timeline.pages, history=[];
 const first=Number(/^#slide=([1-9]\d?)$/.exec(location.hash)?.[1]);
@@ -165,6 +207,8 @@ function verify(){
   return '';
 }
 function remember(){
+  el('applied').textContent='';
+  if(previewPrior)showPrior(false);
   history.push({page:pageIndex,value:JSON.stringify(pages[pageIndex].cues)});
   if(history.length>50)history.shift();
   el('undo').disabled=false;
@@ -231,6 +275,90 @@ if(video){
   };
   film.src=video;
 }
+const reviewPages=carry?.review.pages||[];
+const checkPages=reviewPages.flatMap((p,i)=>p.reason!=='same'||p.page!==p.from?[i]:[]);
+let previewPrior=false;
+function showPrior(enable){
+  previewPrior=enable&&Boolean(carry?.alternatives[pageIndex]);
+  el('previousText').setAttribute('aria-pressed',String(previewPrior));
+  el('currentText').setAttribute('aria-pressed',String(!previewPrior));
+  el('cueView').classList.toggle('previous',previewPrior);
+  el('screen').parentElement.classList.toggle('previous',previewPrior);
+  el('cueHint').textContent=previewPrior?'仅预览。保存仍用现稿。':'切换时保留播放位置';
+}
+el('currentText').onclick=()=>{showPrior(false);refresh()};
+el('previousText').onclick=()=>{showPrior(true);refresh()};
+el('lines').addEventListener('focusin',()=>{if(previewPrior){showPrior(false);refresh()}});
+const explanations={
+  new:'底图更新或没有对应页，使用新稿内容。',
+  duplicate:'多页使用同一底图，按新稿重新拟句。',
+  same:'保留上次讲稿与时间点。',
+  title:'标题已更改，先按新稿拟句。',
+  titleSame:'标题已更改。两版讲稿的句子和时间点一致。',
+  timing:'场景或动作时序已变，请核对讲解节奏。',
+  content:'文字、表格或对象已有变化，按新稿重新拟句。',
+  render:'本页渲染结果有变化，请对照画面检查。'
+};
+const needsReview=n=>checkPages.includes(n);
+function showReview(n){
+  if(!carry)return;
+  const prev=carry.alternatives[n],line=reviewPages[n];
+  const moved=line.from&&line.from!==line.page?'由第 '+line.from+' 页移至本页。':'';
+  el('origin').textContent=moved+explanations[line.reason];
+  el('reviewNote').hidden=false;
+  el('reviewNote').classList.toggle('changed',needsReview(n));
+  showPrior(false);
+  el('cueView').hidden=el('prior').hidden=!prev;
+  el('prior').open=false;
+  el('oldLines').replaceChildren();
+  if(prev){
+    el('oldLabel').textContent='原题「'+prev.label+'」';
+    el('oldSummary').textContent='对照上次的 '+prev.cues.length+' 句';
+    for(const {atMs,text} of prev.cues){
+      const row=document.createElement('p'),clock=document.createElement('button');
+      clock.textContent=(atMs/1000).toFixed(3)+' s';
+      clock.setAttribute('aria-label','预览上次讲稿第 '+(atMs/1000)+' 秒的字幕');
+      clock.onclick=()=>{
+        showPrior(true);seek(pages[n].startMs+atMs);
+        el('live').scrollIntoView({block:'nearest'});
+      };
+      row.append(clock,text);el('oldLines').append(row);
+    }
+  }
+  const next=checkPages.find(i=>i>n)??checkPages[0];
+  if(next!==undefined){
+    el('toReview').textContent=next===n?'核对本页':'核对第 '+pages[next].page+' 页　→';
+    el('toReview').onclick=()=>{
+      seek(pages[next].startMs);
+      if(carry.alternatives[next])el('prior').open=true;
+      el('reviewNote').scrollIntoView({block:'nearest'});
+      el('reviewNote').focus({preventScroll:true});
+    };
+  }
+}
+if(carry){
+  const c=carry.review.counts;
+  el('audit').hidden=false;
+  el('auditTotals').textContent='沿用 '+c.kept+' 页 '+c.keptCues+' 句　·　重拟 '+c.drafted+' 页'+
+    (c.moved?'　·　位置变化 '+c.moved+' 页':'');
+  if(c.unmatchedBefore)el('auditMissing').textContent='上次稿有 '+c.unmatchedBefore+' 页未能逐一匹配。';
+  el('toReview').hidden=!checkPages.length;
+  el('prior').ontoggle=()=>{if(el('prior').open)pause()};
+  el('applyPrior').onclick=()=>{
+    const option=carry.alternatives[pageIndex],p=pages[pageIndex];
+    if(!option)return;
+    pause();
+    showPrior(false);refresh();
+    if(JSON.stringify(p.cues)===JSON.stringify(option.cues)){
+      el('applied').textContent='本页已使用这组句子。';return;
+    }
+    remember();
+    p.cues=option.cues.map(c=>({...c}));
+    createLines();seek(p.startMs);
+    el('applied').textContent='已沿用，可撤销。';
+    say('已沿用第 '+p.page+' 页的上次讲稿。请核对后保存。');
+  };
+}
 function markButtons(n){
   const area=el('marks');
   area.replaceChildren();
@@ -254,7 +382,9 @@ function refresh(){
     for(const [i,b]of Array.from(el('pages').children).entries())b.setAttribute('aria-current',String(n===i));
     const nav=el('pages'),b=nav.children[n];
     nav.scrollLeft=b.offsetLeft-nav.offsetLeft-(nav.clientWidth-b.clientWidth)/2;
-    markButtons(n);createLines();
+    el('applied').textContent='';
+    say('');
+    showReview(n);markButtons(n);createLines();
   }
   el('time').textContent=timeLabel(pos)+' / '+timeLabel(timeline.durationMs);
   el('progress').value=pos;
@@ -267,7 +397,13 @@ function refresh(){
     active=selected;
     for(const [i,b]of Array.from(el('lines').children).entries())b.classList.toggle('active',i===selected);
   }
-  el('live').textContent=p.cues[selected]?.text||'';
+  const prev=carry?.alternatives[n];
+  const old=prev?.cues.findLastIndex(c=>p.startMs+c.atMs<=pos);
+  if(prev)for(const [i,b] of Array.from(el('oldLines').querySelectorAll('button')).entries()){
+    if((i===old)!==(b.getAttribute('aria-current')==='true'))b.setAttribute('aria-current',String(i===old));
+  }
+  const text=previewPrior?prev?.cues[old]?.text:p.cues[selected]?.text;
+  if(el('live').textContent!==(text||''))el('live').textContent=text||'';
 }
 function resizeText(t){t.style.height='auto';t.style.height=(t.scrollHeight+3)+'px'}
 window.addEventListener('resize',()=>el('lines').querySelectorAll('textarea').forEach(resizeText));
@@ -278,7 +414,7 @@ function createLines(){
     div.className='line';
     const jump=document.createElement('button');
     jump.className='jump';jump.textContent='▶ '+String(i+1).padStart(2,'0');
-    jump.setAttribute('aria-label','定位到第 '+(i+1)+' 句');jump.onclick=()=>seek(p.startMs+c.atMs);
+    jump.setAttribute('aria-label','定位到第 '+(i+1)+' 句');jump.onclick=()=>{if(previewPrior)showPrior(false);seek(p.startMs+c.atMs)};
     const label=document.createElement('label'),at=document.createElement('input');
     at.type='number';at.min=0;at.max=(p.durationMs-600)/1000;at.step='.001';at.value=c.atMs/1000;
     at.disabled=i===0;at.setAttribute('aria-label','第 '+(i+1)+' 句起始秒数');
@@ -375,11 +511,15 @@ for(const ext of ['srt','vtt','save'])el(ext).onclick=()=>{
   a.href=URL.createObjectURL(new Blob([s],{type:json?'application/json':'text/plain;charset=utf-8'}));
   a.download=json?'talk.json':'preview.'+ext;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
-  say('已请求下载 '+a.download+'，请保留这个文件。');
+  say('已请求下载 '+a.download+(previewPrior?'。保存的是现稿，预览没有改变讲稿。':'，请保留这个文件。'));
 };
 for(const [i,p] of pages.entries()){
   const b=document.createElement('button'),img=document.createElement('img'),title=document.createElement('span');
   img.src=thumbs[i];img.alt='';title.textContent=p.page+'　'+p.label;
+  if(needsReview(i)){
+    b.classList.add('reviewPage');
+    b.setAttribute('aria-label','核对第 '+p.page+' 页，'+p.label);
+  }
   b.append(img,title);b.onclick=()=>seek(p.startMs);el('pages').append(b);
 }
 for(const txt of checks){const li=document.createElement('li');li.textContent=txt;el('checks').append(li);}

@@ -24,6 +24,8 @@
 
 ## 安装与检查
 
+在一台 Mac 上用系统 `unzip` 解 Git 导出的源码 ZIP 时，解压程序在 `星链.docx` 处报错并提前结束。磁盘空间充足时也可能发生。若遇到中文文件名乱码，或解压后缺少 `package.json`，请用 `ditto -x -k "源码.zip" "新的空目录"` 重新解压，或直接克隆仓库。用 `ditto` 核对过该源码包的全部文件。发布的技能、排练和放映 ZIP 采用另一种打包方式。
+
 使用 Node.js 22.16 或更新版。进入解压目录，在 Windows PowerShell 用 `npm.cmd`，在 macOS 和 Linux 用 `npm`。运行 `npm ci --ignore-scripts` 安装当前机器和架构的依赖。不要跨设备复制 `node_modules`。运行 `npm run doctor` 报告本机可用的阶段。
 
 - [GenOffice](https://github.com/genspark-ai/genoffice/releases) 提供桌面应用和 CLI。安装后启动一次，支持自动查找。若未识别，设置 `GENOFFICE_CLI` 为已有启动器的绝对路径。Windows 选 `resources\cli\genoffice.cmd` 或可执行文件，macOS 选应用包中的 `Contents/Resources/cli/genoffice`。Windows 的批处理启动器需要同一安装的 `GenOffice.exe` 和 `genoffice.cjs`。
@@ -52,6 +54,22 @@
 | 对比 | 选择两个数值，查看后者减去前者的差值。占比的差显示为百分点，活动时长按分钟计 | 物流第 3–6 页比较两行。夜读第 3 页比较改造前后，第 5 页比较两场活动时长 |
 
 按播放继续。演示稿中只有媒体与当前版面匹配的场景才启用相应控制。MP4 和 PPTX 均不包含这些网页操作按钮。交互版按页载入视频，浏览器仍需在内存中保存整个 HTML。低内存设备优先选 720p MP4。
+
+## 0.8.0 改稿与排练
+
+[星链放映包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-starlink.zip)解压后打开 `index.html`。要跟着改标题、比字幕，请另取[星链排练包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-speaker.zip)。首次试播建议在桌面浏览器打开 `player.html`，按 G 选择第 6 页，按 V 显示同步讲稿。手机直接播放 `preview-vertical.mp4`。影片无声。
+
+| 环节 | 实测结果 |
+| --- | --- |
+| 星链改题 | 在静态稿副本把第 6 页改为「卫星怎样接力？」。保留其他 11 页的 34 句及各自时间。对照 4.050 秒的波束，在网页上采用这一页原来的 4 句，下载 JSON 后重新生成 101 秒的横屏和竖屏影片。38 句的文字与时间均和选定稿一致。 |
+| 夜读改表 | 换封面标题、改座位数、活动时间与客流。保留 3 页共 8 句，重拟封面和 3 页图表，复核新数据。 |
+| 浏览器排练 | macOS Chrome 159 与 Playwright WebKit 27.2 离线检查 1366、390、320 像素宽度的放映入口和双版排练。实际切换同帧字幕、调整时间、采用和撤销，核对下载的 JSON、SRT、VTT。 |
+| 网页播放 | Chrome 的 `player-mobile.html` 从头到尾播放 12 页，记录 38 次字幕变化。该次解码统计和逐帧回调均为 2,424 帧，掉帧计数为 0。其他机器请按现场负载复测。 |
+| Mac WPS | 12.1.25205 全屏抽看放映包中的 `story.pptx`，封面可见，跳到第 6 页能看到新标题和波束从右侧卫星移交给左侧，按一次右方向键进入第 7 页的三颗卫星画面。 |
+| Windows WPS | 12.1.0.30321 通过自动化接口只读打开两包内的 5 份演示文稿，核对共 60 页的新旧标题、45 个原生效果、12 个影片对象及手动翻页设置。未在该机器观察全屏放映。 |
+| Mac GenOffice | 0.15.259 渲染、审核和编辑副本回读通过。图形界面从第 6 页放映时能看到波束，操作翻页后画面采集显示 7/12，仍有第 6 页的裁切画面。尚未区分播放与采集问题。连续放映优先用浏览器、MP4 或在现场试播过的 WPS。 |
+
+以上窗口尺寸来自模拟触控测试。真机手机、Safari 和 Microsoft PowerPoint 仍需单独验收。[讲稿迁移步骤](word-story.md#改稿后保留已经排好的讲稿)说明了当前稿、旧稿和配套场景怎样配对。
 
 ## 0.7.0 保存后再制作
 

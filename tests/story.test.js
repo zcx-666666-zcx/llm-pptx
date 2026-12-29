@@ -814,3 +814,44 @@ test('animate --refresh records unbound images for review before rendering and l
   assert.deepEqual(await readFile(input),edited);
   assert.deepEqual(await readFile(original),bytes);
 });
+
+test('caption carry requires explicit prior slides and cues, and rejects a wrong deck before launching Office',async t=>{
+  const output=await temp(t),input=path.join(output,'另存.pptx'),captions=path.join(output,'上次.json');
+  const {rehearseWorkflow,animateWorkflow}=await import('../src/story/workflow.js');
+  const {captionDraft}=await import('../src/story/captions.js');
+  const {bytes,library}=await sampleDeck(2);
+  library.version=1;
+  for(const entry of library.scenes)entry.duration=7;
+  const {plan,matches}=await inspectScenes(bytes,library);
+  const {timeline}=captionDraft({sourceSha256:'d'.repeat(64),plan:directPlan(plan,matches),matches});
+  await writeFile(input,bytes);
+  await writeFile(path.join(output,'index.json'),JSON.stringify(library));
+  await writeFile(captions,JSON.stringify(timeline));
+  const args={output,scenes:output,baseline:input,carryCaptions:captions};
+  const check=(action,opts,regexp)=>assert.rejects(action(input,opts),regexp);
+  await check(rehearseWorkflow,{...args,baseline:undefined},/--baseline/);
+  await check(rehearseWorkflow,{...args,carryCaptions:undefined},/--carry-captions/);
+  await check(rehearseWorkflow,{...args,captions},/--captions/);
+  await check(animateWorkflow,{...args,preview:true},/--refresh/);
+  await check(animateWorkflow,{...args,refresh:true},/--preview/);
+  await check(rehearseWorkflow,args,/讲稿与保存的 PPTX 不匹配/);
+  await check(animateWorkflow,{...args,refresh:true,mobile:true},/讲稿与保存的 PPTX 不匹配/);
+  await assert.rejects(runOwnedProcess(process.execPath,['scripts/word-story.mjs','rehearse',input,
+    '--output',output,'--scenes',output,'--carry-captions',captions,'--baseline',input]),
+    error=>/讲稿与保存的 PPTX 不匹配/.test(error.stderr));
+  const {readdir}=await import('node:fs/promises');
+  const runs=(await readdir(output)).filter(x=>/^(motion|rehearse)-/.test(x));
+  assert.equal(runs.length,3);
+  for(const name of runs){
+    const dir=path.join(output,name);
+    const manifest=JSON.parse(await readFile(path.join(dir,'run-manifest.json')));
+    assert.equal(manifest.processes.length,0);
+    assert.equal(manifest.status,'failed');
+    assert(!manifest.outputs.includes('talk.json'));
+    for(const key of ['availableBytesAtStart','availableBytesAtEnd']){
+      const value=manifest.storage[key];
+      assert(value===null||(Number.isSafeInteger(value)&&value>=0),key);
+    }
+  }
+  assert.deepEqual(await readFile(input),bytes);
+});

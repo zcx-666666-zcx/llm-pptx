@@ -1,3 +1,6 @@
+import { tmpdir } from 'node:os';
+import { artifacts } from './story/run.js';
+import { storageProbe, spaceLabel, storageWarning } from './story/storage.js';
 import { findOffice, chooseFonts } from './office-command.js';
 import { runOwnedProcess } from './run-resources.js';
 
@@ -6,7 +9,7 @@ export function supportedNode(version) {
   return major>22 || (major===22 && minor>=16);
 }
 
-export async function diagnose(exec=runOwnedProcess) {
+export async function diagnose(exec=runOwnedProcess,{output=artifacts}={}) {
   const checks=[];
   async function test(id,name,how,fix) {
     try {
@@ -54,14 +57,31 @@ export async function diagnose(exec=runOwnedProcess) {
   const probe=await test('probe','ffprobe',async()=>(await run('ffprobe','-version')).split(/\s+/)[2],
     '将 ffprobe 与 ffmpeg 放在 PATH 中');
   const extract=node&&deps, editable=extract&&office;
-  return {system:process.platform,arch:process.arch,checks,ready:{extract,editable,
+  const storage={output:await storageProbe(output),temporary:await storageProbe(tmpdir()),workspace:await storageProbe(artifacts)};
+  return {system:process.platform,arch:process.arch,checks,storage,ready:{extract,editable,
     preview:editable&&encoder&&filters&&probe}};
 }
 
 export function describe(report) {
-  const {checks,system,arch,ready}=report;
+  const {checks,system,arch,ready,storage}=report;
+  const locations=[];
+  if(storage){
+    for(const [key,name] of [['output','输出目录'],['temporary','临时目录'],['workspace','项目构建锁目录']]){
+      const probe=storage[key];
+      if(!probe.ok){
+        const issue=probe.reason==='ENOTDIR'?'路径含有同名文件':'请检查挂载状态和权限';
+        locations.push('× '+name+'  '+issue+'（'+probe.reason+'）');
+      }else{
+        const base=probe.exists?'':'（按已有上级目录估算）';
+        locations.push('· '+name+'  '+spaceLabel(probe.availableBytes)+base);
+      }
+    }
+    const notice=storage.output.ok&&storageWarning(storage.output.availableBytes);
+    if(notice)locations.push(notice);
+  }
   const best=ready.preview?'可以制作动态 PPT、离线网页与视频':ready.editable?'可以制作可编辑静态稿和原生动画':
     ready.extract?'可以提取 Word 和校验讲稿':'需要先准备运行环境';
-  return [`llm-pptx · ${system} ${arch} · ${best}`,...checks.map(c=>c.ok?`✓ ${c.name}  ${c.info}`:
-    `× ${c.name}  ${c.reason}\n  ${c.fix}`),'以上为依赖自检，放映效果需用实际文件验证。'].join('\n');
+  const summary=storage&&Object.values(storage).some(p=>!p.ok)?'请检查目录与权限':best;
+  return [`llm-pptx · ${system} ${arch} · ${summary}`,...checks.map(c=>c.ok?`✓ ${c.name}  ${c.info}`:
+    `× ${c.name}  ${c.reason}\n  ${c.fix}`),...locations,'目录仅检查可见权限，可用空间会变化。放映效果需用实际文件验证。'].join('\n');
 }

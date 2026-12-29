@@ -8,9 +8,9 @@ import JSZip from 'jszip';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const runtime=['@napi-rs/canvas','@xmldom/xmldom','image-size','jszip','omggif','zod'];
 const storyModules=[
-  'artwork','brew','canvas','charts','comparison','direction','document','editorial','edits','gallery','globe','images','layout','loops',
+  'artwork','brew','canvas','carry','charts','comparison','direction','document','editorial','edits','gallery','globe','images','layout','loops',
   'captions','composition','drive','folio','handwheel','mechanics','motion','player','portrait','posters','preview','principles','qa','quality','rechart','reviews','run','snapshot','sorter','sources',
-  'audience','explore','film','outputs','reflow','revisions','showcase','spacecraft','tables','video','viewport','visuals','weather','workflow'
+  'audience','explore','film','outputs','reflow','revisions','showcase','spacecraft','storage','tables','video','viewport','visuals','weather','workflow'
 ];
 
 // A selection, never a recursive copy of the working tree. No credentials,

@@ -1,10 +1,25 @@
 # llm-pptx
 
-[中文说明](README.md) · [Download the skill](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-skill.zip) · [One-minute reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4) · [Portrait reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4) · [Release files and checksums](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.7.0)
+[中文说明](README.md) · [Download the skill](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-skill.zip) · [One-minute reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4) · [Portrait reel](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4) · [Release files and checksums](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.8.0)
 
 Start with a Word document. Review an editable slide deck and save your changes. Then animate a signal as it moves between satellites, turn the small gear by hand, or point to the exact order count behind a change in a graph.
 
 ![A reading room, the four borrowing steps and a schedule driven by the original time intervals](docs/demo/night.gif)
+
+## Watch the satellite handover
+
+![A stationary terminal switches between two moving satellites on slide 6](docs/demo/handoff.gif)
+
+[Watch the nine-second clip](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-handoff.mp4) · [Download the Starlink presentation](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-starlink.zip) · [Download the rehearsal exercise](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-speaker.zip) · [Image and research credits](docs/demo/starlink-credits.md)
+
+Open `星链放映/index.html` to watch the 12-slide film, or present `story.pptx` with manual slide advance. The exercise changes the title on slide 6 and keeps 34 timed captions on the other 11 slides. In `星链排练/rehearsal.html`, choose **核对第 6 页**, then **4.050 s**. Toggle **现稿字幕** and **上次字幕** to read the two versions at the same instant. Only **沿用上次这组句子** replaces the current page’s lines. Save the JSON and pass it to `animate --captions` with the edited deck.
+
+<details>
+<summary>Compare the two scripts</summary>
+
+![Rehearsing the old cue at 4.050 seconds on the new slide](docs/demo/speaker.jpg)
+
+</details>
 
 ## Watch two projects offline
 

@@ -26,6 +26,7 @@ import { writePlayer } from './player.js';
 import { writeStartPage } from './outputs.js';
 import { inspectSaved,writeInspection } from './edits.js';
 import {audienceZip,audienceCredits} from './audience.js';
+import { carryCaptions, renderedPages } from './carry.js';
 import { captionDraft, loadCaptions, rehearsal, saveCaptions } from './captions.js';
 import { artifacts, inRun, officeCLI, readJSON, two, writeJSON } from './run.js';
 import { sampleHash, storyDraft, authorPage, outlineFor, timing } from '../../examples/starlink-film/story.js';
@@ -347,23 +348,79 @@ async function planTalk(input,scenes,custom,options) {
   if(path.extname(input).toLowerCase()!=='.pptx' || (await stat(input)).size>30*1024*1024)
     throw Error('请选择 30 MiB 以内的 PPTX');
   const bytes=await readFile(input);
-  const library=await readJSON(path.join(scenes,'index.json'));
+  const index=await readFile(path.join(scenes,'index.json'));
+  const library=JSON.parse(index.toString('utf8'));
   const {matches,plan}=await inspectScenes(bytes,library);
   const classic=library.scenes.length===layout.length && library.scenes.every((e,i)=>e.scene===layout[i].scene);
-  const initial=captionDraft({sourceSha256:sha256(bytes),plan:directPlan(plan,matches,classic?timing:undefined),matches},options);
-  if(custom)return {timeline:await loadCaptions(custom,initial.timeline),warnings:[],count:matches.length,marks:initial.marks};
-  return {...initial,count:matches.length};
+  const deck={sourceSha256:sha256(bytes),plan:directPlan(plan,matches,classic?timing:undefined),matches};
+  const initial=captionDraft(deck,options);
+  const info={deck,librarySha256:sha256(index),count:matches.length};
+  if(custom)return {...info,timeline:await loadCaptions(custom,initial.timeline),warnings:[],marks:initial.marks};
+  return {...info,...initial};
+}
+
+function checkCarry(options,animate=false) {
+  const {baseline,baselineScenes,carryCaptions:previous,captions,scenes}=options;
+  if(previous===undefined){
+    if(baselineScenes!==undefined || (!animate && baseline!==undefined))
+      throw Error('对照上次的讲稿时请指定 --carry-captions 和 --baseline');
+    return;
+  }
+  if(!previous.trim()||!baseline?.trim()||!scenes?.trim())
+    throw Error('迁移讲稿需要 --baseline 上次稿、--carry-captions 上次讲稿和 --scenes 场景目录');
+  if(captions!==undefined)throw Error('请在 --captions 与 --carry-captions 中选择一种讲稿来源');
+  if(animate&&!options.refresh)throw Error('迁移讲稿并制作影片时请同时使用 --refresh');
+  if(animate&&!(options.preview||options.mobile||options.vertical||options.audience))
+    throw Error('迁移讲稿并制作影片时请同时使用 --preview、--mobile 或 --vertical');
+  if(baselineScenes!==undefined&&(animate||!baselineScenes.trim()))
+    throw Error('--baseline-scenes 仅用于 rehearse，请提供有效的旧场景目录');
+}
+
+async function previousTalk(run,options) {
+  if(!options.carryCaptions)return;
+  const file=path.resolve(options.baseline),scenes=options.baselineScenes||options.scenes;
+  const {timeline,count,deck,librarySha256}=await planTalk(file,scenes,options.carryCaptions);
+  const confirm=async()=>{
+    if(sha256(await readFile(file))!==timeline.sourceSha256 ||
+        sha256(await readFile(path.join(scenes,'index.json')))!==librarySha256 ||
+        !isDeepStrictEqual(await loadCaptions(options.carryCaptions,timeline),timeline))
+      throw Error('上次稿、场景或讲稿在制作期间发生了变化，请重新检查');
+  };
+  const qa=await inspectDeck(run,file,'baseline',count);
+  await confirm();
+  return {timeline,deck,frames:await renderedPages(qa),confirm};
+}
+
+async function reviewTalk(run,prior,draft,deck,qa) {
+  if(!prior)return draft;
+  const {timeline,review,alternatives}=carryCaptions(prior,{timeline:draft.timeline,deck,frames:await renderedPages(qa)});
+  await prior.confirm();
+  const report=path.join(run.dir,'caption-review.json');
+  await writeJSON(report,review);
+  const {counts}=review;
+  const captionReview={report,counts};
+  run.state.captionReview=captionReview;
+  const kept=new Set(review.pages.filter(p=>p.reason==='same').map(p=>p.page));
+  const warnings=draft.warnings.filter(w=>!kept.has(w.slide));
+  warnings.push({message:'沿用 '+counts.kept+' 页的 '+counts.keptCues+' 句讲稿，重拟 '+counts.drafted+
+    ' 页。请核对改动页、跨页引用和衔接。排练页可能含上次稿的内容，仅供作者使用。'});
+  return {...draft,timeline,warnings,captionReview,carry:{review,alternatives}};
 }
 
 export async function rehearseWorkflow(file,options={}) {
   const input=path.resolve(file);
+  checkCarry(options);
   return inRun('rehearse',{input,...options},async run=>{
-    const {timeline,warnings,count,marks}=await planTalk(input,options.scenes,options.captions);
-    const qa=await inspectDeck(run,input,'static',count);
-    if(sha256(await readFile(input))!==timeline.sourceSha256)throw Error('排练准备期间静态稿有变动，请另存后重新生成');
+    const draft=await planTalk(input,options.scenes,options.captions);
+    const prior=await previousTalk(run,options);
+    const qa=await inspectDeck(run,input,'static',draft.count);
+    if(sha256(await readFile(input))!==draft.timeline.sourceSha256 ||
+        sha256(await readFile(path.join(options.scenes,'index.json')))!==draft.librarySha256)
+      throw Error('排练准备期间静态稿或场景有变动，请另存后重新生成');
+    const {timeline,warnings,marks,captionReview,carry}=await reviewTalk(run,prior,draft,draft.deck,qa);
     const captions=await saveCaptions(run.dir,timeline);
-    const editor=await rehearsal(run.dir,timeline,qa,{warnings,marks});
-    return {captions,rehearsal:editor,grid:qa.grid,warnings};
+    const editor=await rehearsal(run.dir,timeline,qa,{warnings,marks,carry});
+    return {captions,rehearsal:editor,grid:qa.grid,warnings,captionReview};
   },{output:options.output});
 }
 
@@ -397,6 +454,7 @@ async function finish(run, input, options, knownStatic, revision) {
   if (filmQA.counts.warning) warnings.push({ message: `动态稿有 ${filmQA.counts.warning} 条版面提醒，逐项记录在 ${filmQA.directory}/audit.json` });
   const canPreview = deck.matches.some(m => m.target) &&
     deck.matches.every(m => m.preserved === '隐藏页' || m.target && m.record.clip);
+  if(revision?.prior&&!canPreview)throw Error('部分可见页缺少可验证的连续镜头，未迁移讲稿');
   const editChecks = {};
   if(revision?.edit){
     const {readback,sameMedia,pageStructureUnchanged}=revision.edit;
@@ -417,7 +475,9 @@ async function finish(run, input, options, knownStatic, revision) {
   if (options.preview) {
     if (canPreview) {
       const draft=captionDraft(deck);
-      const talk=custom?{timeline:custom,warnings:[],marks:draft.marks}:draft;
+      const talk=custom?{timeline:custom,warnings:[],marks:draft.marks}:
+        await reviewTalk(run,revision?.prior,draft,deck,staticQA);
+      if(talk.captionReview)revision.extra.captionReview=talk.captionReview;
       if(talk.timeline.sourceSha256!==deck.sourceSha256)throw Error('讲稿和静态稿没有对齐');
       warnings.push(...talk.warnings);
       const {timeline}=talk;
@@ -433,7 +493,7 @@ async function finish(run, input, options, knownStatic, revision) {
         mobilePlayer = await writePlayer(run.dir,source.directory,deck,preview,staticQA,{compact,timeline});
         await writeJSON(path.join(run.dir,'preview-mobile.json'),report);
       }
-      editor=await rehearsal(run.dir,timeline,staticQA,{warnings:talk.warnings,marks:talk.marks,preview:rehearsalPreview});
+      editor=await rehearsal(run.dir,timeline,staticQA,{warnings:talk.warnings,marks:talk.marks,preview:rehearsalPreview,carry:talk.carry});
       if (options.vertical)verticalVideo=(await makePortrait(run,source.directory,deck,preview,timeline)).file;
       if(options.audience){
         audience=await audienceZip(run.dir,{vertical:!!verticalVideo,credits});
@@ -447,6 +507,7 @@ async function finish(run, input, options, knownStatic, revision) {
     else warnings.push({ message: '存在自有动画或没有匹配底图的页面，未用旧素材生成有误的连续预览，动态 PPTX 已保存' });
   }
   const native = deck.native;
+  if(revision?.prior)await revision.prior.confirm();
   if(revision)await revision.confirm();
   const result = {
     ...revision?.extra,
@@ -558,7 +619,9 @@ async function continueSaved(run,input,options) {
     const again=await inspectSaved(input,options.scenes,options.baseline);
     if(!isDeepStrictEqual(again,report)) throw Error('手改稿、对照稿或场景配方已变化，请按最后保存的文件重新检查');
   };
-  const state={confirm,expected:report.sha256,extra:{inspection}};
+  if(options.carryCaptions&&!report.continuous)throw Error('需要每张可见页都能匹配场景才可迁移讲稿，请核对 '+files.html);
+  const prior=await previousTalk(run,options);
+  const state={confirm,expected:report.sha256,extra:{inspection},prior};
   if(next!=='refresh')return finish(run,input,options,undefined,state);
 
   const {dir,saved,qa,edit}=await refreshPass(input,{scenes:options.scenes,output:run.dir},
@@ -582,6 +645,7 @@ async function continueSaved(run,input,options) {
 export async function animateWorkflow(file, options = {}) {
   const input = path.resolve(file);
   if (path.extname(input).toLowerCase() !== '.pptx') throw Error('请指定已保存的 .pptx 文件');
+  checkCarry(options,true);
   if(options.baseline&&!options.refresh)throw Error('animate 比较上次稿件时请使用 --refresh');
   return inRun('motion', { input, ...options }, run => options.refresh
     ? continueSaved(run,input,options) : finish(run,input,options), { output: options.output });

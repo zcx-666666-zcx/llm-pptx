@@ -321,7 +321,7 @@ export async function rehearsal(dir,timeline,qa,opts={}) {
   const hash=createHash('sha256').update(script.replaceAll('\r\n','\n')).digest('base64');
   const file=path.join(dir,'rehearsal.html');
   await writeFile(file,html.replace('__HASH__',hash).replace('__DATA__',()=>inlineData({
-    timeline,thumbs,checks,marks:opts.marks,video
+    timeline,thumbs,checks,marks:opts.marks,video,carry:opts.carry
   })),{flag:'wx',mode:0o600});
   return file;
 }

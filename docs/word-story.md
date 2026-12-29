@@ -31,6 +31,8 @@ ffprobe -version
 npm run story -- --help
 ```
 
+打算制作多套影片时，先运行 `npm run doctor -- --output "交付"`。可把「交付」换成外接盘的真实路径。报告分别列出输出位置、系统临时目录和项目构建锁目录的可用空间。不存在的目录按最近的已有上级目录估算。检查不会创建目标文件夹。路径中途是普通文件、无法访问等问题会提示修复。输出盘少于 512 MiB 时会提醒换盘，仍可自行安排制作。需要的实际空间取决于素材、页数和导出版本。运行记录中的 `storage` 会保留开始和结束时的输出盘读数，无法读取时为 `null`。
+
 程序先读环境变量 `GENOFFICE_CLI`，再查找 macOS 应用目录、项目里已经准备好的 GenOffice 工具和 PATH。可以指定本机可执行文件的完整路径。
 
 ```bash
@@ -283,6 +285,39 @@ npm run story -- animate "微调后.pptx" --scenes "项目/scenes" --captions "t
 
 导出影片后，再打开新目录里的 `rehearsal.html`。这里会内嵌经过校验的横屏预览，先选 720p，只有桌面版时选 1080p。可切换静态稿和影片，对照实际动作再改讲解。若选中的影片超过 32 MiB 或浏览器无法解码，会使用静态图。排练页独立运行，修改只保存在当前窗口。导出新的讲稿后，再用上面的命令合成一次便能更新观众看到的内容。
 
+### 改稿后保留已经排好的讲稿
+
+假如演讲前只想把第 6 页标题换成一个问句，先保留上次静态稿、场景目录和已导出的讲稿，再另存一份新 PPTX。即使改动很小，原来的 `talk.json` 也只认原文件。`--carry-captions` 可以把仍然适用的句子和时间转到新稿，逐页列出需要再看的地方。
+
+[下载星链排练包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-speaker.zip)，完整解压。在以下命令中把 `星链排练` 换成解压目录的实际位置。想先看效果，可以直接用浏览器打开其中的 `rehearsal.html`。
+
+**第一步，找到待核对的页面。** 只核对文字时用下面的命令。新目录中会有排练页、新讲稿和 `caption-review.json`。
+
+```bash
+npm run story -- rehearse "星链排练/static.pptx" --scenes "星链排练/scenes" --baseline "星链排练/before.pptx" --carry-captions "星链排练/before-talk.json" --output "排练"
+```
+
+如果已经重画过图表，`--scenes` 指向新场景，另加 `--baseline-scenes "之前的场景目录"`。这个选项只供 `rehearse` 使用。若新保存的稿件还没重画图表，或希望在影片中核对字幕，改用下面这条命令，`--scenes` 指向原场景目录。
+
+```bash
+npm run story -- animate "星链排练/static.pptx" --scenes "星链排练/scenes" --baseline "星链排练/before.pptx" --carry-captions "星链排练/before-talk.json" --refresh --mode video --mobile --output "看片"
+```
+
+**第二步，在同一帧里比较两版讲解。** 打开排练包中的 `rehearsal.html`，点「核对第 6 页」，再点上次字幕的「4.050 s」。在「现稿字幕」和「上次字幕」间切换。留意金色光束开始交接时，哪一句提醒观众看向左侧。想保留旧稿的节奏就点「沿用上次这组句子」，再按需要调整时间和文字。比较和采用是两个独立操作，可撤销改动。离开之前按「保存讲稿」。
+
+**第三步，用确认过的讲稿重新生成。** 以下示例使用包里已经从排练页保存的 `chosen.json`。自己排练时替换成刚下载的 JSON。若上一步刷新了图表，请使用当次输出的静态稿及对应场景。`--captions` 和 `--carry-captions` 每次只能指定其中一个。
+
+```bash
+npm run story -- animate "星链排练/static.pptx" --scenes "星链排练/scenes" --captions "星链排练/chosen.json" --mode video --mobile --vertical --output "放映"
+```
+
+**如何判断哪些句子能留下**
+
+- 先核对旧稿与旧讲稿的文件指纹。只在两版可见页中寻找背景图内容唯一对应的页面。只要对象、数据、场景设置、动作节奏与实际渲染均吻合，才自动保留该页的句子和页内时间。移位页按新顺序重新计算整片时间。隐藏页不进入讲稿。
+- 对于只有标题文本发生变化、两版句子有差异的匹配页，可在排练页中逐句核对原话。确认前，输出的讲稿和字幕用本次内容。背景重复、图表变化或渲染差异都会让系统重新拟稿。第一次从静态排练生成影片时仍能使用原讲稿。若上次场景已记录影片，本次对应的片段记录缺失或影片指纹变化，需重新核对该页。两版句子本来就相同的改题页会提示核对，无需再选一次。
+- 若某一可见页无法对应自己的场景，先按检查单修复。换机器时因字体、排版或渲染版本变化，待核对的页数可能增加。讲解里「上一页」「接下来」和跨页数字等说法仍要人工检查。
+- 双版排练页可能包含上次的原话。检查单可能显示已删改的文字。请把它们留给作者，只分享确认过的观众文件。
+
 ### 横屏、竖屏与观众包
 
 ```bash
@@ -398,6 +433,7 @@ npm run story -- make "材料.docx" --review "/审校输出/accepted-review.json
 | `player` | 可直接用浏览器打开的自包含 HTML。单页连续运行，连续播放只在手动启用后开始。需要浏览器支持 H.264。 |
 | `mobilePlayer`、`mobileVideo` | 用 `--mobile` 额外生成的单文件网页和 720p MP4，另保留桌面原版。 |
 | `verticalVideo`、`audience.file` | 带字幕的 9∶16 影片与单独给观众的压缩包，按选项生成。 |
+| `caption-review.json` | 使用 `--carry-captions` 时的逐页判断。`kept` 和 `keptCues` 统计自动保留的页与句，`drafted` 代表本次重新拟稿的页，`moved` 标记匹配成功后位置改变的页。 |
 | `captions.json`、`captions.files`、`rehearsal` | 本次讲稿 `talk.json` 的路径、同步字幕文件列表及离线排练页路径。 |
 | `composition.file` | 初稿排版调整和需人工检查的内容。 |
 | `readability`、`tables`、`verification.editChecks` | 文本可见性检查，生成时核对的原生表格数和兼容处理，以及副本编辑回读情况。 |

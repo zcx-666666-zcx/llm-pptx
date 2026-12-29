@@ -23,6 +23,9 @@ const file=await realpath(positionals[0]);
 if(!/\.html$/i.test(file)||!(await stat(file)).isFile())throw Error('请指定本项目导出的本地排练页');
 const original=JSON.parse(await readFile(join(dirname(file),'talk.json'),'utf8'));
 const draft=validateCaptions(original,original);
+const review=await readFile(join(dirname(file),'caption-review.json'),'utf8').then(JSON.parse).catch(e=>{
+  if(e.code!=='ENOENT')throw e;
+});
 const index=values.page?draft.pages.findIndex(p=>p.page===Number(values.page)):0;
 if(index<0)throw Error('讲稿中没有这一页');
 const page=draft.pages[index];
@@ -68,7 +71,85 @@ async function check(name,width,height,touch) {
     assert.equal(await el('frameNote').textContent(),end?'片尾预览':'页首预览');
     assert(await el('frameNote').isVisible());
   }
+  async function checkCarry(){
+    if(!review){
+      assert(await el('audit').isHidden());
+      return;
+    }
+    assert.equal(review.sourceSha256,draft.sourceSha256);
+    const checks=review.pages.map((entry,i)=>({...entry,i}))
+      .filter(row=>row.reason!=='same'||row.page!==row.from);
+    assert.equal(await p.locator('nav .reviewPage').count(),checks.length);
+    assert(await el('audit').isVisible());
+    assert.equal(await el('toReview').isVisible(),checks.length>0);
+    const seen=new Set();
+    let exported=false;
+    for(let j=0;j<checks.length;j++){
+      await click(el('toReview'));
+      const n=await p.locator('#pages button').evaluateAll(items=>items.findIndex(b=>b.getAttribute('aria-current')==='true'));
+      assert(checks.some(r=>r.i===n)&&!seen.has(n));
+      seen.add(n);
+      const current=draft.pages[n];
+      assert.equal(Number(await el('progress').inputValue()),current.startMs);
+      assert.equal(await el('label').textContent(),current.label);
+      assert.equal(await el('prior').isVisible(),review.pages[n].reason==='title');
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth)<=width+1);
+      if(review.pages[n].reason!=='title'||exported)continue;
+      exported=true;
+      assert(await el('applyPrior').isVisible());
+      const prev=await p.locator('#oldLines p').evaluateAll(rows=>rows.map(row=>({
+        atMs:Math.round(parseFloat(row.firstElementChild.textContent)*1000),text:row.lastChild.textContent
+      })));
+      assert(prev.length>0);
+      assert(await el('cueView').isVisible());
+      const k=Math.min(2,prev.length-1),when=prev[k].atMs;
+      await click(p.locator('#oldLines button').nth(k));
+      const position=current.startMs+when;
+      assert.equal(Number(await el('progress').inputValue()),position);
+      assert.equal(await el('live').textContent(),prev[k].text);
+      assert.equal(await el('previousText').getAttribute('aria-pressed'),'true');
+      if(movie){
+        await p.waitForFunction(()=>!document.querySelector('#film').seeking);
+        assert(Math.abs(await el('film').evaluate(f=>f.currentTime*1000)-position)<48);
+      }
+      await p.locator('header').scrollIntoViewIfNeeded();
+      await p.screenshot({path:join(dir,name+'-preview.jpg'),quality:90});
+      const [probe]=await Promise.all([p.waitForEvent('download'),click(el('save'))]);
+      assert.deepEqual(JSON.parse(await readFile(await probe.path(),'utf8')),draft);
+      await click(el('currentText'));
+      assert.equal(await el('live').textContent(),current.cues.findLast(c=>c.atMs<=when).text);
+      assert.equal(Number(await el('progress').inputValue()),position);
+      await click(el('previousText'));
+      assert.equal(await el('live').textContent(),prev[k].text);
+      assert.equal(Number(await el('progress').inputValue()),position);
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth)<=width+1);
+      await p.screenshot({path:join(dir,name+'-review.jpg'),fullPage:true,quality:90});
+      await click(el('applyPrior'));
+      assert.equal(await el('currentText').getAttribute('aria-pressed'),'true');
+      const expected=structuredClone(draft);
+      expected.pages[n].cues=prev;
+      assert.equal(await el('live').textContent(),prev[0].text);
+      assert.equal(Number(await el('progress').inputValue()),current.startMs);
+      for(const ext of ['save','srt','vtt']){
+        const [d]=await Promise.all([p.waitForEvent('download'),click(el(ext))]);
+        const content=await readFile(await d.path(),'utf8');
+        if(ext==='save'){
+          assert.deepEqual(validateCaptions(JSON.parse(content),draft),expected);
+          await writeFile(join(dir,name+'-revised.json'),content,{mode:0o600,flag:'wx'});
+        } else assert.equal(content,subtitleFile(expected,ext==='vtt'));
+      }
+      if(JSON.stringify(prev)!==JSON.stringify(current.cues)){
+        await click(el('undo'));
+        assert.equal(await el('live').textContent(),current.cues[0].text);
+        assert.equal(await el('undo').isDisabled(),true);
+      }
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth)<=width+1);
+    }
+    await click(p.locator('#pages button').first());
+    return [...seen].map(i=>draft.pages[i].page);
+  }
   await checkEntry(0);
+  const reviewed=await checkCarry();
   await click(p.locator('#pages button').nth(index));
   await checkEntry(index);
   if(index>0){
@@ -82,7 +163,7 @@ async function check(name,width,height,touch) {
     await checkEntry(index);
   }
   const markers=p.locator('#marks button'),n=await markers.count();
-  const info={name,width,height,touch,movie,markers:n,snapped:false,entryChecked:true};
+  const info={name,width,height,touch,movie,reviewed,markers:n,snapped:false,entryChecked:true};
   if(!movie) {
     assert(await el('compare').isHidden() && await el('divider').isHidden());
   } else {

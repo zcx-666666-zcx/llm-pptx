@@ -1,10 +1,27 @@
 # llm-pptx · 从 Word 到动态演示
 
-[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-skill.zip)　·　[看一分钟横屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4)　·　[看竖屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
+[English](README.en.md)　·　[下载 Codex 技能](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-skill.zip)　·　[看一分钟横屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-preview.mp4)　·　[看竖屏样片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.5.0/llm-pptx-0.5.0-portrait.mp4)　·　[操作手册](docs/word-story.md)　·　[设备与实测](docs/compatibility.md)
 
 给一份 Word，先得到可以自己改字、换图的 PowerPoint。定稿后，让动画解释画面里的变化。讲齿轮时，观察小轮转一圈，大轮转了多少。讲星链时，跟着一张海上拍的照片，看信号如何从一颗卫星交给下一颗。
 
 ![从雨夜候车厅到阅读室、借阅四步和按实际分钟推进的日程，节选自导出影片](docs/demo/night.gif)
+
+## 卫星怎样接力？
+
+![第 6 页的九秒影片。波束从右侧卫星转到左侧卫星，地面的接收端保持在原位](docs/demo/handoff.gif)
+
+[看九秒原片](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-handoff.mp4) · [下载星链放映包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-starlink.zip) · [下载星链排练包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-speaker.zip) · [图像署名和资料出处](docs/demo/starlink-credits.md)
+
+**直接放映**　解压放映包，用浏览器打开 `星链放映/index.html`，或用演示软件打开 `story.pptx`。停在第 6 页，看看两束光在何时交接。全片 12 页，1 分 41 秒，含竖屏字幕版。
+
+**接着排练**　这次只改了第 6 页标题，其余 11 页的 34 句讲稿连同出场时间都可以保留。打开排练包中的 `星链排练/rehearsal.html`，点「核对第 6 页」和「4.050 s」。切换「现稿字幕」和「上次字幕」，画面停在同一时刻。想保留原来的节奏，点「沿用上次这组句子」，再保存讲稿。[用自己的稿件试一次](docs/word-story.md#改稿后保留已经排好的讲稿)
+
+<details>
+<summary>查看两版讲稿怎样配合画面</summary>
+
+![停在卫星接力的画面上，可以按秒定位现稿和上次的句子](docs/demo/speaker.jpg)
+
+</details>
 
 ## 先看动态效果
 
@@ -99,7 +116,7 @@ npm run story -- showcase "第一讲/audience.zip" "第二讲/audience.zip" --ti
 
 使用 [Node.js](https://nodejs.org/) 22.16 或更新版本。制作可编辑稿需要 [GenOffice 及其 CLI](https://github.com/genspark-ai/genoffice/releases)。要导出动态媒体，另装含 libx264 的 [FFmpeg 与 ffprobe](https://ffmpeg.org/download.html)。只提取文稿、校对分镜时，安装 Node.js 和项目依赖即可。
 
-**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.7.0/llm-pptx-0.7.0-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
+**作为 Codex 技能使用**　解压[技能包](https://github.com/zcx-666666-zcx/llm-pptx/releases/download/v0.8.0/llm-pptx-0.8.0-skill.zip)，把其中的 `llm-pptx` 文件夹放在用户主目录的 `.agents/skills/` 下。检查 `~/.agents/skills/llm-pptx/SKILL.md` 存在，Windows 对应 `%USERPROFILE%\.agents\skills\llm-pptx\SKILL.md`。已有同名目录时先备份旧稿和本地改动。也可只装在一个项目的 `.agents/skills/` 下。[Codex 技能使用说明](https://learn.chatgpt.com/docs/build-skills)
 
 **作为命令行工具使用**　解压到任意工作目录，或克隆仓库。进入含 `package.json` 的目录，运行下面的命令。Windows PowerShell 如限制脚本运行，使用 `npm.cmd` 代替 `npm`。
 
@@ -163,6 +180,6 @@ npm run story -- animate "微调后.pptx" --scenes "交付/本次目录/scenes" 
 
 ## 参与与许可
 
-[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.7.0)
+[变更记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [反馈前的资料检查](SECURITY.md) · [下载与校验文件](https://github.com/zcx-666666-zcx/llm-pptx/releases/tag/v0.8.0)
 
 原创部分采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。第 2 条排除 Anthropic 及条款定义的相关主体，第 2(c) 条说明独立用户为自身目的选择工具的范围。该限制与 [OSI 开源定义第 5 条](https://opensource.org/osd)不相符，本项目按**源码公开（source-available）**分发。第三方库、模板与图片遵循[各自的许可和署名](THIRD_PARTY_NOTICES.md)。

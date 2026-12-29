@@ -1,3 +1,4 @@
+import { freeBytes,storageWarning } from './storage.js';
 import { findOffice } from '../office-command.js';
 import { fileURLToPath } from 'node:url';
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -21,8 +22,13 @@ export async function inRun(label, inputs, work, { output = artifacts, lease } =
     await mkdir(output, { recursive: true });
     const dir = await mkdtemp(path.join(path.resolve(output), label + '-'));
     const start = Date.now();
+    const storage={availableBytesAtStart:await freeBytes(dir)};
+    if(!lease&&['word-story','rehearse','motion','refresh','showcase','revisions'].includes(label)){
+      const warning=storageWarning(storage.availableBytesAtStart);
+      if(warning)process.stderr.write(warning+'\n');
+    }
     const state = {
-      version: 1, startedAt: new Date(start).toISOString(), status: 'running', inputs, outputs: [],
+      version: 1, startedAt: new Date(start).toISOString(), status: 'running', inputs, outputs: [], storage,
       cleanup: { removedBytes: 0, removed: [], retained: [] }, processes: [], warnings: []
     };
     const log = () => writeJSON(path.join(dir, 'run-manifest.json'), state);
@@ -62,6 +68,7 @@ export async function inRun(label, inputs, work, { output = artifacts, lease } =
       throw error;
     } finally {
       state.completedAt = new Date().toISOString();
+      storage.availableBytesAtEnd=await freeBytes(dir);
       state.outputs = (await readdir(dir)).filter(f => f !== 'run-manifest.json');
       const samples = state.processes.map(p => p.sampledChildPeakRssKb).filter(Boolean);
       state.metrics = { elapsedMs: Date.now() - start, nodeProcessPeakRssKb: process.resourceUsage().maxRSS,

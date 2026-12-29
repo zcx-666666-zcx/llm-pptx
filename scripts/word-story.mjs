@@ -2,16 +2,16 @@
 import { parseArgs } from 'node:util';
 
 const help = `用法
-  npm run story -- doctor [--json]
+  npm run story -- doctor [--output 制作目录] [--json]
   npm run story -- demo [--offline] [--static-only] [--classic] [--mobile] [--vertical]
   npm run story -- extract 文档.docx [--max-pages 12]
   npm run story -- check 文档.docx --review 待校对.json [--strict]
   npm run story -- compare 文档.docx --candidate 第一稿.json --candidate 第二稿.json [--strict]
   npm run story -- make 文档.docx [--online] [--review review.json] [--strict] [--reuse-images image-lock.json] [--static-only | --preview | --mobile] [--vertical]
-  npm run story -- rehearse 已微调.pptx --scenes 场景目录 [--captions talk.json]
+  npm run story -- rehearse 已微调.pptx --scenes 场景目录 [--captions talk.json | --baseline 上次稿.pptx --carry-captions 旧讲稿.json [--baseline-scenes 旧场景目录]]
   npm run story -- inspect 已微调.pptx --scenes 场景目录 [--baseline 上次稿.pptx] [--output 交付目录]
   npm run story -- refresh 已改数值.pptx --scenes 场景目录 [--output 交付目录]
-  npm run story -- animate 已微调.pptx [--scenes 场景目录] [--refresh] [--baseline 上次稿.pptx] [--preview | --mobile] [--vertical] [--captions talk.json] [--mode loops|native|video]
+  npm run story -- animate 已微调.pptx [--scenes 场景目录] [--refresh] [--baseline 上次稿.pptx] [--preview | --mobile] [--vertical] [--captions talk.json | --carry-captions 旧讲稿.json] [--mode loops|native|video]
   npm run story -- showcase 第一份/audience.zip 第二份/audience.zip [--title "离线放映厅"] [--output 交付目录]
   npm run story -- revisions 原稿/audience.zip 改稿/audience.zip [--title "改稿对照"] [--output 交付目录]
 
@@ -28,6 +28,7 @@ inspect 仅检查已保存的文件和配套场景，生成 inspection.html 和 
 animate --refresh 先核对手改稿，有数据变化时刷新图表并保留新的可编辑稿，再从保存稿生成动效。
 refresh 根据同一张原生表里的新数值重画图表。请检查新副本和讲稿，并把新的 static 和 scenes 一起交给 animate。
 rehearse 生成无需联网的排练页，支持修改讲解文案和时间。--captions 仅接受与已保存 PPTX 匹配的讲稿，内容会在观众端公开。
+--carry-captions 在 rehearse 或 animate --refresh --preview 中配合 --baseline 使用。核对两版静态稿，保留相同页的讲稿。重拟的页面请在本地排练页检查。
 --preview 同时导出 1080p 连续视频和独立的浏览器放映文件，demo 默认开启。
 --vertical 包含 --preview，另存 720×1280 竖屏视频。讲稿字幕直接绘入视频。
 --mobile 包含 --preview，另存 720p 视频和适合手机的放映文件。
@@ -47,6 +48,7 @@ try {
     classic: {type:'boolean'}, 'reuse-images': {type:'string'},
     'static-only': { type: 'boolean' }, online: { type: 'boolean' }, offline: { type: 'boolean' },
     review: { type: 'string' }, scenes: { type: 'string' }, mode: { type: 'string' },
+    'carry-captions':{type:'string'}, 'baseline-scenes':{type:'string'},
     candidate: { type:'string',multiple:true }, strict:{type:'boolean'},
     library: {type:'string'}, captions: {type:'string'}, 'art-dir':{type:'string'}, theme:{type:'string'},
     output: { type: 'string' }, 'max-pages': { type: 'string' }
@@ -69,11 +71,12 @@ try {
     console.log(JSON.stringify(await showcaseWorkflow(args.slice(1),v),null,2));
   }
   else if (action==='doctor') {
-    if (args.length!==1 || Object.keys(v).some(k=>k!=='json')) throw Error(help);
+    if (args.length!==1 || Object.keys(v).some(k=>!['json','output'].includes(k))) throw Error(help);
+    if(v.output!==undefined&&!v.output.trim())throw Error('请指定有效的 --output 目录');
     const {diagnose,describe}=await import('../src/doctor.js');
-    const report=await diagnose();
+    const report=await diagnose(undefined,{output:v.output});
     console.log(v.json?JSON.stringify(report,null,2):describe(report));
-    if (!report.ready.preview) process.exitCode=1;
+    if (!report.ready.preview || Object.values(report.storage).some(p=>!p.ok)) process.exitCode=1;
   }
   else {
     const allowed = {
@@ -82,9 +85,9 @@ try {
       check: ['review', 'output'],
       compare: ['candidate', 'output'],
       make: ['generic', 'online', 'offline', 'review', 'reuse-images', 'library', 'art-dir', 'theme', 'max-pages', 'static-only', 'preview', 'mobile', 'vertical', 'output', 'mode'],
-      rehearse: ['scenes','captions','output'],
+      rehearse: ['scenes','captions','output','baseline','carry-captions','baseline-scenes'],
       refresh: ['scenes','output'],
-      animate: ['scenes', 'refresh', 'baseline', 'preview', 'mobile', 'vertical', 'mode', 'captions', 'output']
+      animate: ['scenes', 'refresh', 'baseline', 'carry-captions', 'preview', 'mobile', 'vertical', 'mode', 'captions', 'output']
     };
     if (!Object.hasOwn(allowed, action) || args.length !== (action === 'demo' ? 1 : 2)) throw Error(help);
     if(['demo','make','animate'].includes(action))allowed[action].push('audience','credits');
@@ -92,7 +95,7 @@ try {
     if(action==='make' && v.strict && !v.review)throw Error('make --strict 需同时指定 --review');
     const extra = Object.keys(v).find(k => !allowed[action].includes(k));
     if (extra) throw Error(`${action} 不接受参数 --${extra}\n` + help);
-    if (v.baseline && !v.refresh) throw Error('animate 要比较上次稿件，请同时使用 --refresh 和 --scenes');
+    if (action==='animate' && v.baseline && !v.refresh) throw Error('animate 要比较上次稿件，请同时使用 --refresh 和 --scenes');
     if (v.refresh && !v.scenes) throw Error('animate --refresh 需要 --scenes 指定与手改稿配套的场景目录');
     if (v.offline && v.online) throw Error('不能同时启用在线和离线模式');
     if (v.theme!==undefined && !['standard','warm'].includes(v.theme)) throw Error('theme 仅支持 standard、warm');
@@ -100,7 +103,8 @@ try {
     if (v['static-only'] && (v.preview || v.mobile || v.vertical || v.audience || v.mode)) throw Error('静态阶段不接受预览或动画类型参数');
     if (v.mode && !['native', 'loops', 'video'].includes(v.mode)) throw Error('mode 仅支持 native、loops、video');
     if (v.review && v['max-pages']) throw Error('已指定编辑脚本，页数由脚本决定');
-    const options = { output: v.output, demo: action === 'demo', mode: v.mode, generic: v.generic, review: v.review, refresh:v.refresh, baseline:v.baseline, staticOnly: v['static-only'],
+    const options = { output: v.output, demo: action === 'demo', mode: v.mode, generic: v.generic, review: v.review, refresh:v.refresh, baseline:v.baseline,
+      carryCaptions:v['carry-captions'],baselineScenes:v['baseline-scenes'],staticOnly: v['static-only'],
       audience:v.audience,credits:v.credits,strict:v.strict,
       classic:v.classic, reuseImages:v['reuse-images'], candidates:v.candidate, library:v.library, artDir:v['art-dir'], theme:v.theme,
       mobile:v.mobile, vertical:v.vertical, captions:v.captions, preview: v.preview || v.mobile || v.vertical || (action === 'demo' && !v['static-only']), online: v.online, offline: v.offline,
@@ -112,6 +116,8 @@ try {
     if (action==='compare' && !result.validCount) process.exitCode=1;
   }
 } catch (error) {
+  if(['ENOSPC','EDQUOT'].includes(error.code)||/no space left on device|disk quota exceeded/i.test(error.message))
+    console.error('空间或磁盘配额不足。请检查临时目录、项目目录，并用 --output 指向有空间的磁盘。');
   console.error(error.message);
   process.exitCode = 1;
 }
